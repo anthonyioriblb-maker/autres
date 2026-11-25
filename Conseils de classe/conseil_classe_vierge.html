@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conseils de classe</title>
+<style>
+:root{
+  --ink:#1c2733; --muted:#5f6b7a; --line:#d9dee5; --bg:#eef1f5; --card:#fff;
+  --brand:#1f4e79; --brand-soft:#e4edf6;
+  --ok:#1b7f5c; --ok-soft:#dff3ea; --mid:#a86400; --mid-soft:#fdf0d5; --low:#b3261e; --low-soft:#fbe4e2;
+  --gold:#7a5600; --gold-soft:#fbefc4;
+  --r:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.25}
+h2{font-size:1.05rem}
+h3{font-size:.95rem}
+.muted{color:var(--muted)}
+.hidden{display:none!important}
+
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px}
+.btn:hover{background:var(--brand-soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#173d5f}
+.btn.danger{color:var(--low);border-color:#e7b9b5}
+.btn.small{padding:3px 8px;font-size:.85rem}
+.btn:disabled{opacity:.5;cursor:default}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card + .card{margin-top:12px}
+label.field{display:block;font-size:.85rem;color:var(--muted)}
+label.field > input,label.field > select,label.field > textarea{display:block;width:100%;margin-top:3px;color:var(--ink)}
+input[type=text],input[type=number],input[type=search],select,textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff}
+textarea{resize:vertical;line-height:1.5}
+
+/* Accueil */
+.start{max-width:780px;margin:6vh auto;padding:0 16px}
+.start h1{font-size:1.6rem;margin-bottom:4px}
+.start .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+@media(max-width:700px){.start .grid{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row > *{flex:1;min-width:110px}
+
+/* En-tête */
+.topbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 16px}
+.topbar .title{font-weight:700;font-size:1.05rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 14px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+.topbar .grow{flex:1}
+#saveState{font-size:.82rem}
+#saveState.dirty{color:var(--mid)}
+
+.tabs{display:flex;gap:4px;padding:10px 16px 0;max-width:1400px;margin:0 auto}
+.tabs button{border:1px solid var(--line);border-bottom:0;background:#e3e8ee;padding:8px 18px;border-radius:var(--r) var(--r) 0 0}
+.tabs button[aria-selected=true]{background:#fff;font-weight:600}
+.page{max-width:1400px;margin:0 auto;padding:0 16px 40px}
+.tabpanel{background:#fff;border:1px solid var(--line);border-radius:0 var(--r) var(--r) var(--r);padding:16px;min-height:60vh}
+
+/* Élèves */
+.split{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+@media(max-width:860px){.split{grid-template-columns:1fr}.side{display:none}}
+.side{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.side .tools{padding:8px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.side .tools input[type=search]{width:100%}
+.side .list{overflow:auto;flex:1}
+.item{display:flex;width:100%;text-align:left;border:0;border-bottom:1px solid #edf0f4;background:#fff;padding:7px 10px;gap:8px;align-items:center}
+.item:hover{background:#f5f8fb}
+.item[aria-current=true]{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+.item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .mo{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem}
+.dot{width:9px;height:9px;border-radius:50%;border:1.5px solid #aab4c0;flex:none}
+.dot.on{background:var(--ok);border-color:var(--ok)}
+.tag{font-size:.72rem;padding:1px 6px;border-radius:10px;font-weight:600}
+.tag.felicitations{background:var(--gold-soft);color:var(--gold)}
+.tag.compliments{background:var(--brand-soft);color:var(--brand)}
+.tag.encouragements{background:var(--ok-soft);color:var(--ok)}
+.tag.mail{background:var(--mid-soft);color:var(--mid)}
+
+.pnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.pnav select{min-width:200px;font-weight:600}
+.pnav .grow{flex:1}
+.sec{border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.sec > h3{margin-bottom:8px}
+.cols{display:grid;grid-template-columns:200px 1fr;gap:16px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.big{font-size:1.9rem;font-weight:700;font-variant-numeric:tabular-nums}
+.trend.up{color:var(--ok)} .trend.down{color:var(--low)}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.note{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-left-width:4px;border-radius:6px;padding:3px 4px 3px 8px;background:#fff}
+.note span{flex:1;font-size:.82rem;min-width:0;line-height:1.2}
+.note input{width:58px;border:1px solid transparent;text-align:right;font-weight:600;padding:3px 4px}
+.note input:hover,.note input:focus{border-color:var(--line)}
+.note.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.note.mid{border-left-color:var(--mid);background:var(--mid-soft)}
+.note.low{border-left-color:var(--low);background:var(--low-soft)}
+.note .x{border:0;background:none;color:var(--muted);padding:0 4px;font-size:1rem}
+.beh textarea{width:100%;min-height:90px}
+.beh .neg textarea{background:#fff7f6}
+.beh .pos textarea{background:#f4fbf8}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{border:1.5px solid var(--line);background:#fff;border-radius:20px;padding:5px 14px}
+.badge[aria-pressed=true].felicitations{background:var(--gold-soft);border-color:#d9b44a;color:var(--gold);font-weight:600}
+.badge[aria-pressed=true].compliments{background:var(--brand-soft);border-color:#8fb0d1;color:var(--brand);font-weight:600}
+.badge[aria-pressed=true].encouragements{background:var(--ok-soft);border-color:#85c7ab;color:var(--ok);font-weight:600}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+.checks label{display:flex;gap:6px;align-items:center}
+.appr textarea{width:100%;min-height:130px;font-size:1rem}
+.appr .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-top:4px}
+details.sec > summary{cursor:pointer;font-weight:600}
+details.sec[open] > summary{margin-bottom:8px}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+
+/* Classe */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:var(--r);padding:10px;text-align:center}
+.stat b{display:block;font-size:1.4rem;font-variant-numeric:tabular-nums}
+.bars{display:flex;gap:8px;align-items:flex-end;height:130px;padding-top:18px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:.8rem}
+.bar i{display:block;width:100%;background:var(--brand);border-radius:4px 4px 0 0;min-height:0}
+table.t{width:100%;border-collapse:collapse}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.t th{font-size:.82rem;color:var(--muted);font-weight:600}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover{background:#f5f8fb}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.names{font-size:.9rem}
+
+/* Fichier */
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{font-size:.85rem;color:var(--muted);margin:4px 0 0}
+
+dialog{border:1px solid var(--line);border-radius:var(--r);padding:16px;width:min(520px,92vw)}
+dialog::backdrop{background:rgba(20,30,40,.4)}
+dialog textarea{width:100%;min-height:200px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:6px;z-index:50;max-width:90vw}
+
+#printRoot{display:none}
+@media print{
+  body.printing > *:not(#printRoot){display:none!important}
+  body.printing #printRoot{display:block;color:#000;background:#fff}
+  .pr h1{font-size:1.3rem;margin:0 0 2px}
+  .pr .sub{color:#444;margin-bottom:14px}
+  .pr .stu{break-inside:avoid;border:1px solid #999;border-radius:4px;padding:8px 10px;margin-bottom:10px}
+  .pr .stu h2{font-size:1.05rem}
+}
+@media(prefers-reduced-motion:no-preference){.toast{animation:in .15s ease-out}@keyframes in{from{opacity:0;transform:translate(-50%,6px)}}}
+</style>
+</head>
+<body>
+
+<!-- ACCUEIL -->
+<main id="start" class="start">
+  <h1>Conseils de classe</h1>
+  <p class="muted">Notes, appréciations, distinctions, courriers aux parents et vœux d’orientation.</p>
+
+  <div id="resumeBox" class="card hidden" style="margin-top:20px">
+    <h2>Reprendre là où vous en étiez</h2>
+    <p id="resumeInfo" class="muted" style="margin:6px 0 10px"></p>
+    <div class="actions">
+      <button class="btn primary" id="btnResume">Reprendre le brouillon</button>
+      <button class="btn danger small" id="btnDropDraft">Supprimer le brouillon</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Nouvelle classe</h2>
+      <form id="formNew" style="margin-top:10px;display:grid;gap:10px">
+        <div class="row">
+          <label class="field">Classe<input type="text" id="nwClasse" placeholder="3B" required></label>
+          <label class="field">Niveau
+            <select id="nwNiveau"><option>6e</option><option>5e</option><option>4e</option><option selected>3e</option></select>
+          </label>
+        </div>
+        <label class="field">Année scolaire<input type="text" id="nwAnnee"></label>
+        <button class="btn primary" type="submit">Créer la classe</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Ouvrir un fichier</h2>
+      <p class="muted" style="margin:6px 0 10px">Fichier .json enregistré avec cet outil ou avec l’ancienne version.</p>
+      <input type="file" id="fileOpen" accept=".json,application/json">
+    </section>
+  </div>
+</main>
+
+<!-- APPLICATION -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="title" id="appTitle"></div>
+    <div class="seg" role="group" aria-label="Trimestre" id="trimSeg">
+      <button data-t="T1" aria-pressed="false">T1</button>
+      <button data-t="T2" aria-pressed="false">T2</button>
+      <button data-t="T3" aria-pressed="false">T3</button>
+    </div>
+    <div class="grow"></div>
+    <span id="saveState" class="muted"></span>
+    <button class="btn primary" id="btnSave" title="Ctrl + S">Enregistrer le fichier</button>
+  </header>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="eleves" aria-selected="true">Élèves</button>
+    <button role="tab" data-tab="classe" aria-selected="false">Classe</button>
+    <button role="tab" data-tab="fichier" aria-selected="false">Fichier</button>
+  </nav>
+
+  <div class="page">
+    <section class="tabpanel" id="tab-eleves" role="tabpanel">
+      <div class="split">
+        <aside class="side">
+          <div class="tools">
+            <input type="search" id="q" placeholder="Rechercher un élève" aria-label="Rechercher un élève">
+            <label style="display:flex;gap:6px;align-items:center;font-size:.88rem"><input type="checkbox" id="onlyTodo"> Appréciations à rédiger</label>
+            <div class="muted" style="font-size:.85rem" id="progress"></div>
+          </div>
+          <div class="list" id="list"></div>
+        </aside>
+        <div id="panel"></div>
+      </div>
+    </section>
+
+    <section class="tabpanel hidden" id="tab-classe" role="tabpanel"></section>
+
+    <section class="tabpanel hidden" id="tab-fichier" role="tabpanel">
+      <div class="card">
+        <h2>Enregistrer</h2>
+        <p class="hint">Un brouillon est gardé automatiquement dans ce navigateur, mais seul le fichier .json fait foi. Enregistrez-le régulièrement (Ctrl + S).</p>
+        <div class="actions" style="margin-top:10px"><button class="btn primary" id="btnSave2">Enregistrer le fichier .json</button></div>
+      </div>
+
+      <div class="card">
+        <h2>Importer le relevé de notes (CSV du bureau numérique)</h2>
+        <p class="hint">Le fichier « moyennes_… .csv » exporté depuis le bureau numérique. Les élèves absents de la classe sont créés ; les notes et la moyenne du trimestre choisi sont remplacées, le reste est conservé.</p>
+        <div class="row" style="margin-top:10px">
+          <label class="field" style="max-width:260px">Trimestre
+            <select id="csvTrim"><option value="auto">Automatique (colonne « Périodes »)</option><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select>
+          </label>
+          <input type="file" id="csvFile" accept=".csv,text/csv">
+        </div>
+        <div id="csvStatus" class="hint"></div>
+      </div>
+
+      <div class="card">
+        <h2>Élèves</h2>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn" id="btnAdd">Ajouter des élèves…</button>
+          <label class="btn" style="margin:0">Fusionner un fichier .json…<input type="file" id="jsonMerge" accept=".json,application/json" hidden></label>
+        </div>
+        <div id="mergeStatus" class="hint"></div>
+      </div>
+
+      <div class="card">
+        <h2>Exporter le trimestre affiché</h2>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn" id="btnTxt">Appréciations (.txt)</button>
+          <button class="btn" id="btnPrint">Imprimer le rapport</button>
+          <button class="btn" id="btnDocx">Rapport Word (.docx)</button>
+          <span id="docxStatus" class="hint"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>La classe</h2>
+        <div class="row" style="margin-top:10px">
+          <label class="field">Classe<input type="text" id="mClasse"></label>
+          <label class="field">Niveau<select id="mNiveau"><option>6e</option><option>5e</option><option>4e</option><option>3e</option></select></label>
+          <label class="field">Année scolaire<input type="text" id="mAnnee"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tout effacer</h2>
+        <p class="hint">Supprime les élèves et les appréciations de cette session. Enregistrez d’abord le fichier si vous voulez le conserver.</p>
+        <div class="actions" style="margin-top:10px"><button class="btn danger" id="btnReset">Effacer toutes les données</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dlgAdd">
+  <form method="dialog" id="formAdd">
+    <h2>Ajouter des élèves</h2>
+    <p class="hint" style="margin-bottom:8px">Un élève par ligne, au format « NOM Prénom ». Les doublons sont ignorés.</p>
+    <textarea id="addNames" placeholder="DUPONT Marie&#10;MARTIN Lucas"></textarea>
+    <div class="actions" style="margin-top:10px;justify-content:flex-end">
+      <button class="btn" value="cancel" formnovalidate>Annuler</button>
+      <button class="btn primary" value="ok" id="btnAddOk">Ajouter</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="printRoot" class="pr"></div>
+
+<script>
+"use strict";
+
+/* ============ Constantes et état ============ */
+const TRIMS = ['T1', 'T2', 'T3'];
+const DIST = {
+  felicitations: { label: 'Félicitations', mention: 'FÉLICITATIONS DU CONSEIL DE CLASSE' },
+  compliments: { label: 'Compliments', mention: 'COMPLIMENTS DU CONSEIL DE CLASSE' },
+  encouragements: { label: 'Encouragements', mention: 'ENCOURAGEMENTS DU CONSEIL DE CLASSE' }
+};
+const STORE_KEY = 'conseilClasse.v2.brouillon';
+const SUBJECTS = {
+  'ALLEMAND LV2': 'Allemand LV2', 'ANGLAIS LV1': 'Anglais LV1', 'ARTS PLASTIQUES': 'Arts plastiques',
+  'CHANT CHORAL COLLECT': 'Chant choral', 'ED.PHYSIQUE & SPORT.': 'EPS', 'EDUCATION MUSICALE': 'Éducation musicale',
+  'EMC': 'Enseignement moral et civique', 'FRANCAIS': 'Français', 'HISTOIRE-GEOGRAPHIE': 'Histoire-Géographie',
+  'MATHS': 'Mathématiques', 'PHYSIQUE-CHIMIE': 'Physique-Chimie', 'SCIENCES VIE & TERRE': 'SVT', 'TECHNOLOGIE': 'Technologie'
+};
+
+let S = null;                       // { meta, students, appreciationsClasse }
+const ui = { tab: 'eleves', trim: 'T1', sel: null, dirty: false, nextId: 1, fileName: 'conseil_classe.json', savedAt: null };
+
+/* ============ Utilitaires ============ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const strip = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const norm = s => strip(s).replace(/\s+/g, ' ').trim().toLowerCase();
+const isNum = v => typeof v === 'number' && isFinite(v);
+const fmt = n => isNum(n) ? n.toFixed(1).replace('.', ',') : '–';
+const toNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+const hhmm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const MENTION_RE = /\s*(FÉLICITATIONS|COMPLIMENTS|ENCOURAGEMENTS) DU CONSEIL DE CLASSE\.?\s*$/i;
+const stripMention = t => String(t || '').replace(MENTION_RE, '').trim();
+const byName = (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
+
+function schoolYear() {
+  const d = new Date(), y = d.getFullYear();
+  return d.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ============ Modèle de données ============ */
+function emptyTrim() {
+  return { moyenne: null, notes: {}, absences: 0, retards: 0, distinction: '', comportementNegatif: '', comportementPositif: '',
+           appreciation: '', courrierTravail: false, courrierComportement: false };
+}
+function normTrim(t) {
+  t = t || {};
+  const d = norm(t.distinction);
+  const notes = {};
+  Object.entries(t.notes || {}).forEach(([k, v]) => { const n = toNum(v); if (n !== null) notes[k] = n; });
+  return {
+    moyenne: toNum(t.moyenne), notes,
+    absences: toNum(t.absences) || 0, retards: toNum(t.retards) || 0,
+    distinction: DIST[d] ? d : '',
+    comportementNegatif: t.comportementNegatif || '', comportementPositif: t.comportementPositif || '',
+    appreciation: stripMention(t.appreciation),
+    courrierTravail: !!t.courrierTravail, courrierComportement: !!t.courrierComportement
+  };
+}
+function normStudent(st) {
+  const out = { id: st.id, name: String(st.name || '').trim(), orientation: { parcours: '', voeux: [] }, trimestres: {} };
+  const o = st.orientation || {};
+  out.orientation.parcours = o.parcours || '';
+  out.orientation.voeux = Array.isArray(o.voeux) ? o.voeux.filter(Boolean) : [];
+  // Fichiers où les vœux sont rangés dans un trimestre : le plus récent l’emporte
+  for (const t of ['T3', 'T2', 'T1']) {
+    const to = st.trimestres && st.trimestres[t] && st.trimestres[t].orientation;
+    if (to && Array.isArray(to.voeux) && to.voeux.length) {
+      out.orientation.voeux = to.voeux.filter(Boolean);
+      if (to.parcours) out.orientation.parcours = to.parcours;
+      break;
+    }
+  }
+  Object.keys(st.trimestres || {}).forEach(t => { out.trimestres[t] = normTrim(st.trimestres[t]); });
+  return out;
+}
+function normData(data) {
+  const students = (data.students || []).map(normStudent).filter(s => s.name);
+  const ids = new Set();
+  students.forEach(s => { if (!s.id || ids.has(s.id)) s.id = 0; else ids.add(s.id); });
+  let next = Math.max(0, ...students.map(s => s.id)) + 1;
+  students.forEach(s => { if (!s.id) s.id = next++; });
+  ui.nextId = next;
+  const meta = Object.assign({ classe: '', niveau: '3e', annee: schoolYear() }, data.meta || {});
+  return { meta, students, appreciationsClasse: data.appreciationsClasse || {} };
+}
+const getT = (st, t) => st.trimestres[t] || (st.trimestres[t] = emptyTrim());
+const cur = () => S && S.students.find(s => s.id === ui.sel) || null;
+const hasData = (st, t) => { const d = st.trimestres[t]; return !!d && (isNum(d.moyenne) || !!d.appreciation || Object.keys(d.notes).length > 0); };
+const finalText = t => { const base = String(t.appreciation || '').trim(); return t.distinction ? (base ? base + ' ' : '') + DIST[t.distinction].mention + '.' : base; };
+function prevMoyenne(st, t) {
+  for (let i = TRIMS.indexOf(t) - 1; i >= 0; i--) { const d = st.trimestres[TRIMS[i]]; if (d && isNum(d.moyenne)) return { t: TRIMS[i], v: d.moyenne }; }
+  return null;
+}
+function fileBase() {
+  const m = S.meta;
+  return ('conseil_' + (m.classe || 'classe') + '_' + (m.annee || '')).replace(/[^\w\-]+/g, '_').replace(/_+$/, '');
+}
+
+function addStudents(names) {
+  const known = new Set(S.students.map(s => norm(s.name)));
+  let n = 0;
+  names.map(x => x.trim()).filter(Boolean).forEach(name => {
+    if (known.has(norm(name))) return;
+    known.add(norm(name));
+    S.students.push({ id: ui.nextId++, name, orientation: { parcours: '', voeux: [] }, trimestres: {} });
+    n++;
+  });
+  return n;
+}
+
+/* ============ Sauvegarde (brouillon + fichier) ============ */
+let draftTimer = null;
+function touch() {
+  ui.dirty = true;
+  updateSaveState();
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 500);
+}
+function snapshot() { return { meta: S.meta, students: S.students, appreciationsClasse: S.appreciationsClasse }; }
+function saveDraft() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ savedAt: Date.now(), fileName: ui.fileName, trim: ui.trim, data: snapshot() })); ui.savedAt = Date.now(); }
+  catch (e) { /* stockage indisponible : le fichier .json reste la référence */ }
+  updateSaveState();
+}
+function updateSaveState() {
+  const el = $('#saveState');
+  if (!el) return;
+  el.classList.toggle('dirty', ui.dirty);
+  el.textContent = ui.dirty
+    ? (ui.savedAt ? `Brouillon à ${hhmm(ui.savedAt)} · fichier non enregistré` : 'Modifications non enregistrées')
+    : (ui.fileSavedAt ? `Fichier enregistré à ${hhmm(ui.fileSavedAt)}` : '');
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function saveFile() {
+  if (!S) return;
+  download(ui.fileName, JSON.stringify(snapshot(), null, 2), 'application/json');
+  ui.dirty = false; ui.fileSavedAt = Date.now();
+  updateSaveState();
+  toast('Fichier enregistré');
+}
+window.addEventListener('beforeunload', e => { if (ui.dirty && S) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ============ Démarrage ============ */
+function openApp(data, fileName) {
+  S = normData(data);
+  ui.fileName = fileName || (fileBase() + '.json');
+  ui.dirty = false; ui.fileSavedAt = null;
+  const last = [...TRIMS].reverse().find(t => S.students.some(s => hasData(s, t)));
+  ui.trim = last || 'T1';
+  const first = S.students.slice().sort(byName)[0];
+  ui.sel = first ? first.id : null;
+  $('#start').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  renderAll();
+  fillMetaForm();
+}
+function fillMetaForm() {
+  $('#mClasse').value = S.meta.classe; $('#mNiveau').value = S.meta.niveau; $('#mAnnee').value = S.meta.annee;
+}
+function initStart() {
+  $('#nwAnnee').value = schoolYear();
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      const n = (d.data.students || []).length;
+      if (n) {
+        $('#resumeInfo').textContent = `Classe ${d.data.meta && d.data.meta.classe || ''} · ${n} élève${n > 1 ? 's' : ''} · dernière modification le ${new Date(d.savedAt).toLocaleString('fr-FR')}`;
+        $('#resumeBox').classList.remove('hidden');
+        $('#btnResume').onclick = () => { openApp(d.data, d.fileName); if (d.trim) { ui.trim = d.trim; renderAll(); } ui.dirty = true; updateSaveState(); };
+        $('#btnDropDraft').onclick = () => { if (confirm('Supprimer définitivement le brouillon ?')) { localStorage.removeItem(STORE_KEY); $('#resumeBox').classList.add('hidden'); } };
+      }
+    }
+  } catch (e) { /* brouillon illisible : ignoré */ }
+}
+$('#formNew').addEventListener('submit', e => {
+  e.preventDefault();
+  openApp({ meta: { classe: $('#nwClasse').value.trim(), niveau: $('#nwNiveau').value, annee: $('#nwAnnee').value.trim() }, students: [] });
+  setTab('fichier');
+});
+$('#fileOpen').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try { openApp(JSON.parse(r.result), f.name); toast('Fichier ouvert'); }
+    catch (err) { alert('Fichier illisible : ce n’est pas un JSON valide.'); }
+  };
+  r.readAsText(f);
+});
+
+/* ============ Navigation ============ */
+function setTab(name) {
+  ui.tab = name;
+  $$('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  ['eleves', 'classe', 'fichier'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'classe') renderClasse();
+  if (name === 'eleves') { renderSidebar(); renderPanel(); }
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('#trimSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]'); if (!b) return;
+  ui.trim = b.dataset.t; renderAll(); touch();
+});
+function renderAll() {
+  const m = S.meta;
+  $('#appTitle').textContent = [m.classe, m.annee].filter(Boolean).join(' · ') || 'Conseils de classe';
+  $$('#trimSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === ui.trim)));
+  updateSaveState();
+  renderSidebar(); renderPanel();
+  if (ui.tab === 'classe') renderClasse();
+}
+
+/* ============ Onglet Élèves ============ */
+function itemHTML(st) {
+  const t = st.trimestres[ui.trim];
+  const done = !!(t && t.appreciation && t.appreciation.trim());
+  const tags = [];
+  if (t && t.distinction) tags.push(`<span class="tag ${t.distinction}" title="${DIST[t.distinction].label}">${DIST[t.distinction].label.slice(0, 1)}</span>`);
+  if (t && (t.courrierTravail || t.courrierComportement)) tags.push('<span class="tag mail" title="Courrier aux parents">Courrier</span>');
+  return `<i class="dot ${done ? 'on' : ''}" title="${done ? 'Appréciation rédigée' : 'Appréciation à rédiger'}"></i>
+    <span class="nm" title="${esc(st.name)}">${esc(st.name)}</span>${tags.join('')}<span class="mo">${t ? fmt(t.moyenne) : '–'}</span>`;
+}
+function renderSidebar() {
+  const q = norm($('#q').value), todo = $('#onlyTodo').checked;
+  const all = S.students.slice().sort(byName);
+  const withApp = all.filter(s => s.trimestres[ui.trim] && s.trimestres[ui.trim].appreciation.trim()).length;
+  $('#progress').textContent = all.length ? `Appréciations ${ui.trim} : ${withApp} sur ${all.length}` : '';
+  const shown = all.filter(s => (!q || norm(s.name).includes(q)) && (!todo || !(s.trimestres[ui.trim] && s.trimestres[ui.trim].appreciation.trim())));
+  $('#list').innerHTML = shown.map(s => `<button class="item" data-id="${s.id}" ${s.id === ui.sel ? 'aria-current="true"' : ''}>${itemHTML(s)}</button>`).join('')
+    || '<div class="empty">Aucun élève</div>';
+}
+function refreshItem(st) {
+  const b = $(`#list .item[data-id="${st.id}"]`);
+  if (b) b.innerHTML = itemHTML(st);
+  const all = S.students;
+  const withApp = all.filter(s => s.trimestres[ui.trim] && s.trimestres[ui.trim].appreciation.trim()).length;
+  $('#progress').textContent = `Appréciations ${ui.trim} : ${withApp} sur ${all.length}`;
+}
+$('#q').addEventListener('input', renderSidebar);
+$('#onlyTodo').addEventListener('change', renderSidebar);
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('.item'); if (!b) return;
+  select(Number(b.dataset.id));
+});
+function select(id) {
+  ui.sel = id;
+  $$('#list .item').forEach(b => { if (Number(b.dataset.id) !== id) b.removeAttribute('aria-current'); else b.setAttribute('aria-current', 'true'); });
+  renderPanel();
+  window.scrollTo({ top: 0 });
+}
+function step(delta) {
+  const list = S.students.slice().sort(byName);
+  const i = list.findIndex(s => s.id === ui.sel);
+  const n = list[i + delta];
+  if (n) { select(n.id); const b = $(`#list .item[data-id="${n.id}"]`); if (b) b.scrollIntoView({ block: 'nearest' }); }
+}
+function noteClass(v) { return !isNum(v) ? '' : v >= 10 ? 'ok' : v >= 8 ? 'mid' : 'low'; }
+
+function renderPanel() {
+  const p = $('#panel');
+  const st = cur();
+  if (!st) {
+    p.innerHTML = `<div class="empty"><p>${S.students.length ? 'Choisissez un élève dans la liste.' : 'Cette classe n’a pas encore d’élèves.'}</p>
+      <div class="actions" style="justify-content:center"><button class="btn primary" data-a="goFichier">Importer un relevé de notes ou ajouter des élèves</button></div></div>`;
+    return;
+  }
+  const t = st.trimestres[ui.trim] || emptyTrim();
+  const prev = prevMoyenne(st, ui.trim);
+  let trend = '';
+  if (prev && isNum(t.moyenne)) {
+    const d = t.moyenne - prev.v;
+    trend = `<span class="trend ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲ +' : '▼ '}${fmt(d)}</span> <span class="muted">depuis ${prev.t}</span>`;
+  }
+  const hist = TRIMS.map(k => { const d = st.trimestres[k]; return `<span ${k === ui.trim ? 'style="font-weight:700;color:var(--ink)"' : ''}>${k} ${d ? fmt(d.moyenne) : '–'}</span>`; }).join(' · ');
+  const options = S.students.slice().sort(byName).map(s => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const lowCount = Object.values(t.notes).filter(v => v < 10).length;
+  const notesHTML = Object.entries(t.notes).map(([k, v]) =>
+    `<div class="note ${noteClass(v)}"><span title="${esc(k)}">${esc(k)}</span>
+      <input type="number" step="0.1" min="0" max="20" value="${v}" data-f="note" data-k="${esc(k)}" aria-label="Note de ${esc(k)}">
+      <button class="x" data-a="delNote" data-k="${esc(k)}" title="Retirer cette matière" aria-label="Retirer ${esc(k)}">×</button></div>`).join('')
+    || '<span class="muted">Aucune note. Importez le relevé CSV (onglet Fichier) ou ajoutez une matière.</span>';
+  const orientOpen = S.meta.niveau === '3e' || st.orientation.voeux.length || st.orientation.parcours;
+
+  p.innerHTML = `
+  <div class="pnav">
+    <button class="btn" data-a="prev" title="Élève précédent (Alt + ←)">←</button>
+    <select id="jump" aria-label="Choisir un élève">${options}</select>
+    <button class="btn" data-a="next" title="Élève suivant (Alt + →)">→</button>
+    <div class="grow"></div>
+    <button class="btn small" data-a="rename">Renommer</button>
+    <button class="btn small danger" data-a="delStudent">Supprimer</button>
+  </div>
+
+  <div class="sec">
+    <h3>Résultats ${ui.trim}</h3>
+    <div class="cols">
+      <div>
+        <label class="field">Moyenne /20<input type="number" step="0.1" min="0" max="20" data-f="moyenne" value="${isNum(t.moyenne) ? t.moyenne : ''}" style="font-size:1.4rem;font-weight:700"></label>
+        <div style="margin:6px 0" id="trend">${trend}</div>
+        <div class="muted" style="font-size:.85rem">${hist}</div>
+        <div class="muted" style="font-size:.85rem;margin-top:4px" id="lowCount">${lowCount} matière${lowCount > 1 ? 's' : ''} sous 10</div>
+        <div class="two" style="margin-top:10px">
+          <label class="field">Absences (h)<input type="number" step="0.5" min="0" data-f="absences" value="${t.absences}"></label>
+          <label class="field">Retards<input type="number" step="1" min="0" data-f="retards" value="${t.retards}"></label>
+        </div>
+      </div>
+      <div>
+        <div class="notes">${notesHTML}</div>
+        <button class="btn small" data-a="addNote" style="margin-top:8px">Ajouter une matière</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec beh">
+    <h3>Comportement et attitude</h3>
+    <div class="two">
+      <label class="field neg">Points à améliorer<textarea data-f="neg">${esc(t.comportementNegatif)}</textarea></label>
+      <label class="field pos">Points positifs<textarea data-f="pos">${esc(t.comportementPositif)}</textarea></label>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>Distinction et courriers</h3>
+    <div class="badges" id="badges">
+      ${Object.entries(DIST).map(([k, d]) => `<button class="badge ${k}" data-a="dist" data-d="${k}" aria-pressed="${t.distinction === k}">${d.label}</button>`).join('')}
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" data-f="courrierTravail" ${t.courrierTravail ? 'checked' : ''}> Courrier : manque de travail</label>
+      <label><input type="checkbox" data-f="courrierComportement" ${t.courrierComportement ? 'checked' : ''}> Courrier : comportement</label>
+    </div>
+  </div>
+
+  <details class="sec" ${orientOpen ? 'open' : ''}>
+    <summary>Orientation <span class="muted" style="font-weight:400">(valable pour toute l’année)</span></summary>
+    <label class="field">Parcours / décision<input type="text" data-f="parcours" value="${esc(st.orientation.parcours)}"></label>
+    <label class="field" style="margin-top:8px">Vœux, un par ligne<textarea data-f="voeux" rows="4" style="width:100%">${esc(st.orientation.voeux.join('\n'))}</textarea></label>
+  </details>
+
+  <div class="sec appr">
+    <h3>Appréciation générale du conseil de classe</h3>
+    <textarea data-f="appr" aria-label="Appréciation générale">${esc(t.appreciation)}</textarea>
+    <div class="meta">
+      <span id="mention"></span>
+      <span><span id="count"></span> <button class="btn small" data-a="copy">Copier le texte final</button></span>
+    </div>
+  </div>`;
+  updateMention();
+}
+function updateMention() {
+  const st = cur(); if (!st) return;
+  const t = st.trimestres[ui.trim] || emptyTrim();
+  const m = $('#mention'), c = $('#count');
+  if (m) m.textContent = t.distinction ? `Ajouté à la fin : ${DIST[t.distinction].mention}.` : '';
+  if (c) c.textContent = `${finalText(t).length} caractères`;
+}
+
+const panel = $('#panel');
+panel.addEventListener('input', e => {
+  const el = e.target, f = el.dataset.f; if (!f) return;
+  const st = cur(); if (!st) return;
+  const t = getT(st, ui.trim);
+  switch (f) {
+    case 'moyenne': t.moyenne = toNum(el.value); refreshTrend(st, t); break;
+    case 'absences': t.absences = toNum(el.value) || 0; break;
+    case 'retards': t.retards = toNum(el.value) || 0; break;
+    case 'note': {
+      const v = toNum(el.value);
+      if (v === null) delete t.notes[el.dataset.k]; else t.notes[el.dataset.k] = v;
+      el.closest('.note').className = 'note ' + noteClass(v);
+      const n = Object.values(t.notes).filter(x => x < 10).length;
+      $('#lowCount').textContent = `${n} matière${n > 1 ? 's' : ''} sous 10`;
+      break;
+    }
+    case 'neg': t.comportementNegatif = el.value; break;
+    case 'pos': t.comportementPositif = el.value; break;
+    case 'appr': t.appreciation = el.value; updateMention(); break;
+    case 'parcours': st.orientation.parcours = el.value; break;
+    case 'voeux': st.orientation.voeux = el.value.split('\n').map(s => s.trim()).filter(Boolean); break;
+    default: return;
+  }
+  touch(); refreshItem(st);
+});
+panel.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'jump') { select(Number(el.value)); return; }
+  const f = el.dataset.f;
+  if (f === 'courrierTravail' || f === 'courrierComportement') {
+    const st = cur(); getT(st, ui.trim)[f] = el.checked; touch(); refreshItem(st);
+  }
+});
+function refreshTrend(st, t) {
+  const prev = prevMoyenne(st, ui.trim), el = $('#trend');
+  if (!el) return;
+  if (prev && isNum(t.moyenne)) {
+    const d = t.moyenne - prev.v;
+    el.innerHTML = `<span class="trend ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲ +' : '▼ '}${fmt(d)}</span> <span class="muted">depuis ${prev.t}</span>`;
+  } else el.innerHTML = '';
+}
+panel.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, st = cur();
+  if (a === 'goFichier') return setTab('fichier');
+  if (!st) return;
+  const t = ['dist', 'addNote', 'delNote', 'copy'].includes(a) ? getT(st, ui.trim) : null;
+  if (a === 'prev') step(-1);
+  else if (a === 'next') step(1);
+  else if (a === 'dist') {
+    t.distinction = t.distinction === b.dataset.d ? '' : b.dataset.d;
+    $$('#badges .badge').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === t.distinction)));
+    updateMention(); touch(); refreshItem(st);
+  } else if (a === 'addNote') {
+    const name = (prompt('Nom de la matière :') || '').trim();
+    if (!name) return;
+    if (name in t.notes) return toast('Cette matière existe déjà');
+    t.notes[name] = 0; touch(); renderPanel();
+    const inp = $(`#panel input[data-f="note"][data-k="${CSS.escape(name)}"]`); if (inp) { inp.select(); }
+  } else if (a === 'delNote') {
+    delete t.notes[b.dataset.k]; touch(); renderPanel();
+  } else if (a === 'rename') {
+    const n = (prompt('Nom de l’élève :', st.name) || '').trim();
+    if (n) { st.name = n; touch(); renderSidebar(); renderPanel(); }
+  } else if (a === 'delStudent') {
+    if (confirm(`Supprimer ${st.name} et toutes ses données ?`)) {
+      const list = S.students.slice().sort(byName), i = list.findIndex(s => s.id === st.id);
+      S.students = S.students.filter(s => s.id !== st.id);
+      const next = list[i + 1] || list[i - 1];
+      ui.sel = next ? next.id : null; touch(); renderAll();
+    }
+  } else if (a === 'copy') {
+    const txt = finalText(t);
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Appréciation copiée'), () => {
+      const ta = $('textarea[data-f="appr"]'); ta.focus(); ta.select(); toast('Sélectionnée : Ctrl + C pour copier');
+    });
+  }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && S) { e.preventDefault(); saveFile(); }
+  if (e.altKey && S && ui.tab === 'eleves' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+});
+
+/* ============ Onglet Classe ============ */
+function median(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function renderClasse() {
+  const T = ui.trim;
+  const rows = S.students.slice().sort(byName);
+  const vals = rows.map(s => s.trimestres[T]).filter(d => d && isNum(d.moyenne)).map(d => d.moyenne);
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const bins = [[0, 5], [5, 8], [8, 10], [10, 12], [12, 14], [14, 16], [16, 20.01]];
+  const counts = bins.map(([a, b]) => vals.filter(v => v >= a && v < b).length);
+  const mx = Math.max(1, ...counts);
+  const bars = bins.map(([a, b], i) => `<div class="bar"><span>${counts[i] || ''}</span><i style="height:${counts[i] / mx * 100}%"></i><span class="muted">${a}–${Math.min(b, 20)}</span></div>`).join('');
+
+  const dcount = TRIMS.map(k => {
+    const c = { felicitations: 0, compliments: 0, encouragements: 0 };
+    S.students.forEach(s => { const d = s.trimestres[k]; if (d && d.distinction) c[d.distinction]++; });
+    return `<tr${k === T ? ' style="font-weight:700"' : ''}><td>${k}</td><td class="num">${c.felicitations}</td><td class="num">${c.compliments}</td><td class="num">${c.encouragements}</td></tr>`;
+  }).join('');
+  const namesOf = (pred) => rows.filter(s => s.trimestres[T] && pred(s.trimestres[T])).map(s => esc(s.name));
+  const line = (label, arr) => arr.length ? `<p class="names"><strong>${label} (${arr.length})</strong> : ${arr.join(', ')}</p>` : '';
+  const mails = TRIMS.map(k => {
+    const w = rows.filter(s => s.trimestres[k] && s.trimestres[k].courrierTravail).map(s => esc(s.name));
+    const c = rows.filter(s => s.trimestres[k] && s.trimestres[k].courrierComportement).map(s => esc(s.name));
+    return (w.length || c.length) ? `<div style="margin-bottom:8px"><strong>${k}</strong>${line('Manque de travail', w)}${line('Comportement', c)}</div>` : '';
+  }).join('') || '<p class="muted">Aucun courrier prévu.</p>';
+
+  const table = rows.map(s => {
+    const d = s.trimestres[T], p = prevMoyenne(s, T);
+    const dv = d && isNum(d.moyenne) && p ? d.moyenne - p.v : null;
+    return `<tr class="click" data-id="${s.id}"><td>${esc(s.name)}</td><td class="num">${d ? fmt(d.moyenne) : '–'}</td>
+      <td class="num ${dv === null ? '' : dv >= 0 ? 'trend up' : 'trend down'}">${dv === null ? '' : (dv >= 0 ? '+' : '') + fmt(dv)}</td>
+      <td class="num">${d ? d.absences : ''}</td><td>${d && d.distinction ? `<span class="tag ${d.distinction}">${DIST[d.distinction].label}</span>` : ''}</td>
+      <td>${d && d.courrierTravail ? '<span class="tag mail">Travail</span> ' : ''}${d && d.courrierComportement ? '<span class="tag mail">Comportement</span>' : ''}</td>
+      <td>${d && d.appreciation.trim() ? 'Rédigée' : '<span class="muted">À rédiger</span>'}</td></tr>`;
+  }).join('');
+
+  $('#tab-classe').innerHTML = `
+  <div class="card">
+    <h2>Appréciation de la classe — ${T}</h2>
+    <textarea id="appCl" style="width:100%;min-height:110px;margin-top:8px" aria-label="Appréciation de la classe">${esc(S.appreciationsClasse[T] || '')}</textarea>
+  </div>
+  <div class="card">
+    <h2>Résultats ${T}</h2>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><b>${rows.length}</b>élèves</div>
+      <div class="stat"><b>${fmt(avg)}</b>moyenne</div>
+      <div class="stat"><b>${fmt(median(vals))}</b>médiane</div>
+      <div class="stat"><b>${vals.length ? fmt(Math.min(...vals)) : '–'}</b>minimum</div>
+      <div class="stat"><b>${vals.length ? fmt(Math.max(...vals)) : '–'}</b>maximum</div>
+    </div>
+    <div class="bars" aria-label="Répartition des moyennes">${bars}</div>
+  </div>
+  <div class="card">
+    <h2>Distinctions</h2>
+    <div class="scroll"><table class="t" style="margin:8px 0 12px;max-width:520px"><thead><tr><th>Trimestre</th><th class="num">Félicitations</th><th class="num">Compliments</th><th class="num">Encouragements</th></tr></thead><tbody>${dcount}</tbody></table></div>
+    ${line('Félicitations', namesOf(d => d.distinction === 'felicitations'))}${line('Compliments', namesOf(d => d.distinction === 'compliments'))}${line('Encouragements', namesOf(d => d.distinction === 'encouragements'))}
+  </div>
+  <div class="card"><h2>Courriers aux parents</h2><div style="margin-top:8px">${mails}</div></div>
+  <div class="card">
+    <h2>Tous les élèves — ${T}</h2>
+    <div class="scroll"><table class="t" style="margin-top:8px"><thead><tr><th>Élève</th><th class="num">Moy.</th><th class="num">Évol.</th><th class="num">Abs. (h)</th><th>Distinction</th><th>Courriers</th><th>Appréciation</th></tr></thead><tbody>${table}</tbody></table></div>
+  </div>`;
+}
+$('#tab-classe').addEventListener('input', e => {
+  if (e.target.id === 'appCl') { S.appreciationsClasse[ui.trim] = e.target.value; touch(); }
+});
+$('#tab-classe').addEventListener('click', e => {
+  const r = e.target.closest('tr.click'); if (!r) return;
+  ui.sel = Number(r.dataset.id); setTab('eleves'); window.scrollTo({ top: 0 });
+});
+
+/* ============ Onglet Fichier ============ */
+$('#btnSave').onclick = saveFile;
+$('#btnSave2').onclick = saveFile;
+$('#btnAdd').onclick = () => { $('#addNames').value = ''; $('#dlgAdd').showModal(); $('#addNames').focus(); };
+$('#formAdd').addEventListener('submit', e => {
+  const ok = e.submitter && e.submitter.value === 'ok';
+  if (!ok) return;
+  const n = addStudents($('#addNames').value.split('\n'));
+  if (n && !ui.sel) ui.sel = S.students.slice().sort(byName)[0].id;
+  if (n) { touch(); renderAll(); }
+  toast(n ? `${n} élève${n > 1 ? 's ajoutés' : ' ajouté'}` : 'Aucun nouvel élève');
+});
+['mClasse', 'mNiveau', 'mAnnee'].forEach(id => $('#' + id).addEventListener('input', () => {
+  S.meta.classe = $('#mClasse').value.trim(); S.meta.niveau = $('#mNiveau').value; S.meta.annee = $('#mAnnee').value.trim();
+  touch(); renderAll();
+}));
+$('#btnReset').onclick = () => {
+  if (!confirm('Effacer toutes les données de cette session ?')) return;
+  if (!confirm('Dernière confirmation : cette action est irréversible.')) return;
+  S.students = []; S.appreciationsClasse = {}; ui.sel = null; touch(); renderAll(); toast('Données effacées');
+};
+
+/* Import CSV du bureau numérique */
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); if (row.some(x => x !== '')) rows.push(row); }
+  return rows;
+}
+function subjectLabel(h) {
+  const base = h.replace(/\s*\(.*$/, '').trim();
+  const key = base.toUpperCase();
+  if (SUBJECTS[key]) return SUBJECTS[key];
+  const low = base.toLowerCase();
+  return (low.charAt(0).toUpperCase() + low.slice(1)).replace(/\blv(\d)\b/g, 'LV$1');
+}
+function periodToT(v) {
+  const m = String(v || '').match(/[123]/);
+  return m ? 'T' + m[0] : null;
+}
+function importCSV(text, target) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) throw new Error('Fichier vide');
+  const head = rows[0].map(h => h.trim());
+  const iPer = head.findIndex(h => norm(h).startsWith('periode'));
+  const iMoy = head.findIndex(h => /^moy\.?$/i.test(h));
+  const cols = head.map((h, i) => ({ i, label: subjectLabel(h) })).filter(c => c.i !== 0 && c.i !== iPer && c.i !== iMoy && c.label);
+  if (iMoy < 0 || !cols.length) throw new Error('Colonnes « Moy. » ou matières introuvables');
+  const index = new Map(S.students.map(s => [norm(s.name), s]));
+  let created = 0, updated = 0, skipped = 0; const used = new Set();
+  rows.slice(1).forEach(r => {
+    const name = (r[0] || '').trim();
+    if (!name || /^moyenne/i.test(norm(name))) return;
+    const T = target === 'auto' ? periodToT(r[iPer]) : target;
+    if (!T) { skipped++; return; }
+    let st = index.get(norm(name));
+    if (!st) { st = { id: ui.nextId++, name, orientation: { parcours: '', voeux: [] }, trimestres: {} }; S.students.push(st); index.set(norm(name), st); created++; }
+    else updated++;
+    const t = getT(st, T);
+    t.notes = {};
+    cols.forEach(c => { const v = toNum(r[c.i]); if (v !== null) t.notes[c.label] = v; });
+    t.moyenne = toNum(r[iMoy]);
+    used.add(T);
+  });
+  return { created, updated, skipped, trims: [...used] };
+}
+$('#csvFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const out = $('#csvStatus');
+    try {
+      const res = importCSV(r.result, $('#csvTrim').value);
+      if (res.trims.length) ui.trim = res.trims[res.trims.length - 1];
+      if (!ui.sel && S.students.length) ui.sel = S.students.slice().sort(byName)[0].id;
+      touch(); renderAll();
+      out.textContent = `Importé : ${res.created} élève(s) créé(s), ${res.updated} mis à jour (${res.trims.join(', ') || 'aucun trimestre'})${res.skipped ? `, ${res.skipped} ligne(s) ignorée(s) sans trimestre` : ''}.`;
+    } catch (err) { out.textContent = 'Import impossible : ' + err.message; }
+  };
+  r.readAsText(f); e.target.value = '';
+});
+
+/* Fusion JSON */
+$('#jsonMerge').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const out = $('#mergeStatus');
+    try {
+      const d = normData(JSON.parse(r.result));
+      const mine = S;               // normData met à jour ui.nextId : on le recalcule ensuite
+      let added = 0, upd = 0;
+      const index = new Map(mine.students.map(s => [norm(s.name), s]));
+      if (!confirm('Pour les élèves déjà présents, les trimestres du fichier remplaceront les trimestres existants. Continuer ?')) return;
+      d.students.forEach(s => {
+        const ex = index.get(norm(s.name));
+        if (!ex) { s.id = 0; mine.students.push(s); added++; }
+        else {
+          Object.keys(s.trimestres).forEach(t => { ex.trimestres[t] = s.trimestres[t]; });
+          if (s.orientation.voeux.length) ex.orientation.voeux = s.orientation.voeux;
+          if (s.orientation.parcours) ex.orientation.parcours = s.orientation.parcours;
+          upd++;
+        }
+      });
+      Object.entries(d.appreciationsClasse).forEach(([k, v]) => { if (v) mine.appreciationsClasse[k] = v; });
+      let next = Math.max(0, ...mine.students.map(s => s.id)) + 1;
+      mine.students.forEach(s => { if (!s.id) s.id = next++; });
+      ui.nextId = next;
+      if (!ui.sel && mine.students.length) ui.sel = mine.students.slice().sort(byName)[0].id;
+      touch(); renderAll();
+      out.textContent = `Fusion terminée : ${added} élève(s) ajouté(s), ${upd} mis à jour.`;
+    } catch (err) { out.textContent = 'Fichier illisible.'; }
+  };
+  r.readAsText(f); e.target.value = '';
+});
+
+/* Exports */
+function sortedWithData() { return S.students.slice().sort(byName).filter(s => hasData(s, ui.trim)); }
+$('#btnTxt').onclick = () => {
+  const T = ui.trim, m = S.meta;
+  let out = `Appréciations — ${m.classe || ''} — ${T} — ${m.annee || ''}\n${'='.repeat(60)}\n`;
+  if (S.appreciationsClasse[T]) out += `\nCLASSE\n${S.appreciationsClasse[T].trim()}\n`;
+  sortedWithData().forEach(s => {
+    const t = s.trimestres[T];
+    out += `\n${s.name} (${fmt(t.moyenne)}/20)\n${finalText(t) || '(à rédiger)'}\n`;
+  });
+  download(`appreciations_${fileBase()}_${T}.txt`, out, 'text/plain;charset=utf-8');
+};
+$('#btnPrint').onclick = () => {
+  const T = ui.trim, m = S.meta;
+  const blocks = sortedWithData().map(s => {
+    const t = s.trimestres[T], mail = [t.courrierTravail ? 'manque de travail' : '', t.courrierComportement ? 'comportement' : ''].filter(Boolean).join(', ');
+    return `<div class="stu"><h2>${esc(s.name)} — ${fmt(t.moyenne)}/20${t.distinction ? ' — ' + DIST[t.distinction].label : ''}</h2>
+      ${mail ? `<p><strong>Courrier aux parents :</strong> ${esc(mail)}</p>` : ''}
+      ${t.appreciation ? `<p>${esc(finalText(t))}</p>` : ''}
+      ${s.orientation.parcours ? `<p><strong>Orientation :</strong> ${esc(s.orientation.parcours)}</p>` : ''}
+      ${s.orientation.voeux.length ? `<p><strong>Vœux :</strong></p><ol>${s.orientation.voeux.map(v => `<li>${esc(v)}</li>`).join('')}</ol>` : ''}</div>`;
+  }).join('');
+  $('#printRoot').innerHTML = `<h1>Conseil de classe — ${esc(m.classe)} — ${T}</h1><div class="sub">${esc(m.annee)} · édité le ${new Date().toLocaleDateString('fr-FR')}</div>
+    ${S.appreciationsClasse[T] ? `<div class="stu"><h2>Classe</h2><p>${esc(S.appreciationsClasse[T])}</p></div>` : ''}${blocks}`;
+  document.body.classList.add('printing');
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing'), { once: true });
+  setTimeout(() => window.print(), 50);
+};
+
+/* Word : la bibliothèque est chargée à la demande (connexion nécessaire) */
+function loadDocx() {
+  if (window.docx) return Promise.resolve(window.docx);
+  const urls = ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', 'https://unpkg.com/docx@8.5.0/build/index.umd.js'];
+  return new Promise((resolve, reject) => {
+    const tryLoad = i => {
+      if (i >= urls.length) return reject(new Error('bibliothèque Word indisponible (hors connexion ?). Utilisez « Imprimer » puis « Enregistrer au format PDF »'));
+      const s = document.createElement('script'); s.src = urls[i];
+      s.onload = () => window.docx ? resolve(window.docx) : tryLoad(i + 1);
+      s.onerror = () => tryLoad(i + 1);
+      document.head.appendChild(s);
+    };
+    tryLoad(0);
+  });
+}
+$('#btnDocx').onclick = async () => {
+  const status = $('#docxStatus'), btn = $('#btnDocx');
+  btn.disabled = true; status.textContent = 'Génération…';
+  try {
+    const { Document, Packer, Paragraph, TextRun, ShadingType, BorderStyle, AlignmentType } = await loadDocx();
+    const T = ui.trim, m = S.meta, F = 'Arial';
+    const run = (text, o = {}) => new TextRun(Object.assign({ text, font: F, size: 22 }, o));
+    const kids = [
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [run(`Conseil de classe — ${m.classe}`, { bold: true, size: 32, color: '1F3864' })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [run(`${T} — ${m.annee} — ${new Date().toLocaleDateString('fr-FR')}`, { size: 24, color: '4472C4' })] })
+    ];
+    if (S.appreciationsClasse[T]) kids.push(new Paragraph({ spacing: { after: 200 }, children: [run('Classe : ', { bold: true }), run(S.appreciationsClasse[T])] }));
+    sortedWithData().forEach(s => {
+      const t = s.trimestres[T];
+      kids.push(new Paragraph({ spacing: { before: 280, after: 60 }, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '2E75B6', space: 1 } }, children: [run(s.name, { bold: true, size: 26, color: '1F3864' })] }));
+      kids.push(new Paragraph({ spacing: { before: 60, after: 40 }, children: [run('Moyenne : ', { bold: true }), run(`${fmt(t.moyenne)}/20`, { bold: true, color: '1F3864' }),
+        ...(t.distinction ? [run('   '), run(`  ${DIST[t.distinction].mention}  `, { bold: true, size: 20, shading: { fill: t.distinction === 'encouragements' ? 'D9E8DF' : 'FBEFC4', type: ShadingType.CLEAR } })] : [])] }));
+      const mail = [t.courrierTravail ? 'manque de travail' : '', t.courrierComportement ? 'comportement' : ''].filter(Boolean).join(' — ');
+      if (mail) kids.push(new Paragraph({ spacing: { before: 40, after: 40 }, shading: { fill: 'FFF3CD', type: ShadingType.CLEAR }, children: [run('Courrier(s) parents : ', { bold: true, size: 20, color: '92400E' }), run(mail, { size: 20, color: '92400E' })] }));
+      if (t.appreciation) kids.push(new Paragraph({ spacing: { before: 40, after: 60 }, children: [run('Appréciation : ', { bold: true }), run(t.appreciation)] }));
+      if (s.orientation.voeux.length) {
+        kids.push(new Paragraph({ spacing: { before: 40, after: 20 }, children: [run('Vœux d’orientation :', { bold: true })] }));
+        s.orientation.voeux.forEach((v, i) => kids.push(new Paragraph({ indent: { left: 360 }, children: [run(`${i + 1}. ${v}`, { italics: true })] })));
+      }
+    });
+    const doc = new Document({ sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 } } }, children: kids }] });
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `rapport_${fileBase()}_${T}.docx`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = 'Téléchargé.';
+  } catch (err) { status.textContent = 'Impossible : ' + err.message; }
+  btn.disabled = false;
+};
+
+initStart();
+</script>
+</body>
+</html>
