@@ -57,6 +57,7 @@ textarea:focus{border-color:var(--brand)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .spacer{flex:1}
 .alts{margin-top:8px;border-left:3px solid var(--brand);padding-left:10px}.alt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}.alt p{margin:0;flex:1;font-size:.92rem}
+.orient{margin:8px 0;padding:8px 10px;background:#f4f7fb;border-radius:6px;font-size:.9rem}.vrow{display:flex;gap:8px;align-items:center;margin-top:5px}.vrow .vn{width:52px;color:var(--muted)}.vrow .voeu{flex:1;padding:3px 6px;border:1px solid var(--line);border-radius:4px}.osum{width:100%;font-size:.9rem;color:var(--muted)}
 .count{font-size:.82rem;color:var(--muted)} .count.over{color:var(--low);font-weight:600}
 details > summary{cursor:pointer;color:var(--brand);font-size:.9rem;margin-top:8px}
 table.appr{width:100%;border-collapse:collapse;margin-top:8px;font-size:.88rem}
@@ -123,6 +124,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label>Citer les matières <select id="optMat"><option value="jamais">jamais</option><option value="parfois">de temps en temps</option><option value="toujours">toujours (2 au plus)</option></select></label>
           <label><span>Version courte</span><input type="checkbox" id="optCourt"></label>
           <label><span>Mention en majuscules à la fin</span><input type="checkbox" id="optMention"></label>
+          <label><span>Partie orientation (3e)</span><input type="checkbox" id="optOrient"></label>
           <label><span>Ajouter un conseil concret</span><input type="checkbox" id="optConseils"></label>
           <label><span>Contraste entre matières (qualités / reproches)</span><input type="checkbox" id="optContraste"></label>
         </div>
@@ -153,6 +155,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
   </section>
 </div>
 <div id="toast" role="status"></div>
+<datalist id="voeuxList"><option value="2nde générale et technologique"><option value="2nde professionnelle"><option value="2nde professionnelle (famille de métiers : )"><option value="1re année de CAP"><option value="Apprentissage"><option value="2nde générale et technologique (section européenne)"></datalist>
 <script type="text/plain" id="pdfWorkerSrc">/**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
@@ -473,6 +476,36 @@ function pick(list, seed, key) { const l = list.filter(Boolean); return l.length
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 function joinFr(arr) { arr = arr.filter(Boolean); if (arr.length <= 1) return arr[0] || ''; return arr.slice(0, -1).join(', ') + ' et ' + arr[arr.length - 1]; }
 function list(subjects, max = 3) { const u = [...new Set(subjects)].slice(0, max); return joinFr(u.map(s => s.replace(/^./, c => c.toLowerCase()).replace(/^(svt|eps|emc|lv1|lv2)/i, x => x.toUpperCase()))); }
+
+/* ---------- Orientation (3e) ---------- */
+const VOEUX = ['2nde générale et technologique', '2nde professionnelle', '1re année de CAP', 'Apprentissage'];
+function voieOf(label) {
+  const n = normKeep(label);
+  if (/generale|\bgt\b|2nde g|seconde g/.test(n)) return 'gt';
+  if (/apprenti/.test(n)) return 'app';
+  if (/\bcap\b/.test(n)) return 'cap';
+  if (/pro\b|professionnel|bac pro/.test(n)) return 'pro';
+  return 'autre';
+}
+function withArticle(label) {
+  const l = String(label).trim(); const n = normKeep(l);
+  if (/^(une|un|la|le|l')\s/.test(n)) return l;
+  if (/^(2nde|seconde|1re|premiere)/.test(n)) return 'une ' + l.charAt(0).toLowerCase() + l.slice(1);
+  if (/^cap\b/.test(n)) return 'un ' + l;
+  if (/^apprenti/.test(n)) return 'l\'' + l.charAt(0).toLowerCase() + l.slice(1);
+  return '« ' + l + ' »';
+}
+/* avis proposé pour un vœu (le professeur garde la main) */
+function avisPropose(a, label) {
+  const S = a.S, moy = a.moy;
+  const sevComp = S.comportement.severe || (S.comportement.isNeg && S.comportement.strong);
+  const lazy = S.travail.isNeg || S.effort.isNeg;
+  if (!isNum(moy)) return 'reserve';
+  const v = voieOf(label);
+  if (v === 'gt') return moy >= 12 && !lazy && !sevComp ? 'favorable' : moy >= 10 ? 'reserve' : 'defavorable';
+  if (sevComp || (lazy && moy < 8)) return 'reserve';
+  return moy >= 8 || !lazy ? 'favorable' : 'reserve';
+}
 
 /* ---------- Rédaction : banque de formulations + choix sans répétition ---------- */
 // mots surveillés pour éviter les répétitions dans une même appréciation (radical, poids)
@@ -813,6 +846,37 @@ function write(st, a, prop, opts, seed, avoid) {
     add(choose('adv-' + main, ADV.map((t, i) => ({ id: i, t })), 2));
   }
 
+  /* ---- 4 bis. Orientation (classes de 3e) ---- */
+  let orientR = null;
+  if (opts.orientation && st.orientation) {
+    const V = (st.orientation.voeux || []).filter(v => v && String(v.label || '').trim());
+    const T = opts.trimestre;
+    const cond = keep.length ? ({ travail: 'un travail plus régulier est indispensable pour le confirmer', effort: 'des efforts plus soutenus sont indispensables pour le confirmer', comportement: 'un comportement exemplaire est attendu', attention: 'une attention plus soutenue est attendue', participation: 'un investissement plus actif en classe est attendu', absences: 'une présence régulière est indispensable', methode: 'plus de rigueur est attendue' }[keep[0].k] || 'les résultats doivent progresser') : 'les résultats doivent encore progresser';
+    const cands = [];
+    if (!V.length) {
+      if (T === 'T1') ['Il est temps de réfléchir sérieusement à son projet d\'orientation.', 'La réflexion sur son projet d\'orientation doit maintenant s\'engager.', 'Son projet d\'orientation reste à construire : il faut s\'y consacrer dès maintenant.'].forEach((t, i) => cands.push({ id: 'none' + i, t }));
+      else ['Son projet d\'orientation doit être précisé rapidement.', 'Il devient urgent de préciser son projet d\'orientation.'].forEach((t, i) => cands.push({ id: 'none' + i, t }));
+    } else {
+      const v1 = V[0], av = v1.avis || avisPropose(a, v1.label), lab = withArticle(v1.label), voie = voieOf(v1.label);
+      const v2 = V.slice(1).find(v => (v.avis || avisPropose(a, v.label)) === 'favorable');
+      if (T === 'T1') {
+        if (av === 'favorable') ['Son projet d\'orientation vers ' + lab + ' est cohérent avec son bilan : il faut poursuivre dans ce sens.', 'Le projet d\'orientation vers ' + lab + ' est en accord avec ses résultats.'].forEach((t, i) => cands.push({ id: 'f' + i, t }));
+        else if (av === 'reserve') ['Son projet d\'orientation vers ' + lab + ' est envisageable, mais ' + cond + '.', 'Pour mener à bien son projet (' + v1.label + '), ' + cond + '.'].forEach((t, i) => cands.push({ id: 'r' + i, t }));
+        else ['Son projet d\'orientation vers ' + lab + ' paraît difficile en l\'état : il doit être affiné, avec l\'aide de la psychologue de l\'Éducation nationale.', 'Le projet d\'orientation vers ' + lab + ' demande à être réfléchi davantage, en lien avec la famille et la psychologue de l\'Éducation nationale.'].forEach((t, i) => cands.push({ id: 'd' + i, t }));
+        if (voie !== 'gt' && av !== 'defavorable') cands.push({ id: 'stage', t: 'Le stage d\'observation sera l\'occasion de confirmer son projet (' + v1.label + ').' });
+      } else if (T === 'T2') {
+        if (av === 'favorable') ['Le conseil de classe émet un avis favorable pour ' + lab + '.', 'Avis favorable du conseil de classe pour ' + lab + '.'].forEach((t, i) => cands.push({ id: 'f' + i, t }));
+        else if (av === 'reserve') ['Le conseil de classe émet un avis réservé pour ' + lab + ' : ' + cond + '.', 'Avis réservé pour ' + lab + ' : ' + cond + '.'].forEach((t, i) => cands.push({ id: 'r' + i, t }));
+        else ['En l\'état, le conseil de classe émet un avis défavorable pour ' + lab + (v2 ? ' et encourage le projet de ' + withArticle(v2.label) + '.' : ' ; un échange avec la famille et la psychologue de l\'Éducation nationale est souhaitable.')].forEach((t, i) => cands.push({ id: 'd' + i, t }));
+      } else {
+        if (av === 'favorable') ['Le conseil de classe propose une orientation vers ' + lab + '.', 'Orientation proposée par le conseil de classe : ' + v1.label.charAt(0).toLowerCase() + v1.label.slice(1) + '.'].forEach((t, i) => cands.push({ id: 'f' + i, t }));
+        else if (v2) cands.push({ id: 'v2', t: 'Le conseil de classe propose une orientation vers ' + withArticle(v2.label) + '.' });
+        else ['Le projet d\'orientation vers ' + lab + ' fera l\'objet d\'un dialogue avec la famille.'].forEach((t, i) => cands.push({ id: 'd' + i, t }));
+      }
+    }
+    orientR = add(choose('ori-' + (opts.trimestre || ''), cands, 9));
+  }
+
   /* ---- 5. Conclusion ---- */
   const sT = serious.some(x => x.k === 'travail'), sC = serious.some(x => x.k === 'comportement');
   const bad = keep.length > 0 || mixed;
@@ -833,8 +897,9 @@ function write(st, a, prop, opts, seed, avoid) {
   else if (bad) E = [`Nous comptons sur ${LUI} pour y remédier au prochain trimestre.`, `Nous attendons ${DELUI} des efforts en ce sens au prochain trimestre.`, 'Ces points doivent être corrigés au prochain trimestre.'];
   else if (lvl !== null && lvl >= 3) E = ['Il faut poursuivre ainsi.', `Nous comptons sur ${LUI} pour poursuivre dans cette voie !`, 'C\'est un bon trimestre : il faut continuer ainsi.'];
   else E = ['Un travail plus régulier permettra de consolider les résultats.', 'Il faut poursuivre les efforts pour consolider les acquis.', `Avec un peu plus de régularité, ${IL} peut progresser.`];
-  if (opts.trimestre === 'T3') E = E.map(e => /poursuiv|continu/.test(e) ? e.replace(/[.!]$/, '') + '. Bonne continuation !' : e);
-  if (opts.troisieme && sT && opts.trimestre !== 'T3') E = E.map(e => e + ' Le brevet et l\'orientation se préparent dès maintenant.');
+  if (opts.trimestre === 'T3') E = E.map(e => (/poursuiv|continu/.test(e) ? e.replace(/\s*[.!]$/, '') + '. Bonne continuation !' : e)
+    .replace(/dès le prochain trimestre/g, 'dès la rentrée prochaine').replace(/au prochain trimestre/g, 'à la rentrée prochaine').replace(/le prochain trimestre/g, 'la rentrée prochaine'));
+  if (opts.troisieme && sT && opts.trimestre !== 'T3') E = E.map(e => e + (orientR ? ' Le brevet se prépare dès maintenant.' : ' Le brevet et l\'orientation se préparent dès maintenant.'));
   add(choose('end-' + (D || (sC ? 'c' : sT ? 't' : 'x')), E.map((t, i) => ({ id: i, t })), 9));
   if (opts.mentionMaj && D) out.push({ t: MENTION[D], prio: 10 });
 
@@ -899,9 +964,9 @@ function classSummary(students, analyses, opts) {
   return out.join(' ');
 }
 
-const DEFAULTS = { contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: 'parfois', court: false, trimestre: 'T1' };
+const DEFAULTS = { orientation: false, contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: 'parfois', court: false, trimestre: 'T1' };
 
-return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS };
+return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS, VOEUX, voieOf, avisPropose };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -1146,6 +1211,7 @@ async function importMain(file) {
     if (D && D.students.length && !confirm('Remplacer la classe actuelle par ce nouveau fichier ?')) { prog.textContent = ''; return; }
     const opts = { ...ENG.DEFAULTS, ...(D ? D.opts : {}) };
     const t = trimFromPeriode(r.periode); if (t) opts.trimestre = t;
+    opts.orientation = /^\s*3/.test(r.classe || '');
     D = {
       classe: r.classe, periode: r.periode, opts, classEdited: false,
       students: r.eleves.map((e, i) => ({ ...e, id: 's' + i + '_' + Date.now().toString(36), seed: 0, edited: false, genreFixe: false, distinctionFixe: false, courrierFixe: false })),
@@ -1204,6 +1270,16 @@ function highlight(text, an) {
   });
   return o + esc(text.slice(last));
 }
+const AVIS = { favorable: 'Favorable', reserve: 'Réservé', defavorable: 'Défavorable' };
+function orientBlock(st, a) {
+  const V = (st.orientation && st.orientation.voeux) || [];
+  const row = i => {
+    const v = V[i] || {}; const prop = v.label ? ENG.avisPropose(a, v.label) : '';
+    return `<div class="vrow"><span class="vn">Vœu ${i + 1}</span><input class="voeu" list="voeuxList" data-v="${i}" value="${esc(v.label || '')}" placeholder="${i ? '(facultatif)' : 'ex. 2nde générale et technologique'}">
+      <select data-av="${i}" ${v.label ? '' : 'disabled'}><option value="">Avis proposé${prop ? ' : ' + AVIS[prop].toLowerCase() : ''}</option>${Object.entries(AVIS).map(([k, l]) => `<option value="${k}" ${v.avis === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  };
+  return `<div class="orient"><b>Orientation</b>${[0, 1, 2].map(row).join('')}</div>`;
+}
 function studentCard(st) {
   const a = A.get(st.id);
   const evo = isNum(st.prevMoy) && isNum(a.moy) ? (a.moy - st.prevMoy) : null;
@@ -1231,6 +1307,7 @@ function studentCard(st) {
     ${st.edited ? '<button class="btn" data-a="reset" title="Revenir à la proposition automatique">Rétablir la proposition</button>' : ''}
     <button class="btn primary" data-a="copy">Copier</button>
   </div>
+  ${D.opts.orientation ? orientBlock(st, a) : ''}
   <div class="alts hidden"></div>
   <details><summary>Appréciations des professeurs (${a.nA}/${a.nSubj})</summary>
     <table class="appr"><thead><tr><th>Matière</th><th class="num">Élève</th><th class="num">Classe</th><th>Appréciation <span class="legend"><mark class="pos">positif</mark> <mark class="need">à améliorer</mark> <mark class="neg">négatif</mark></span></th></tr></thead><tbody>${rows}</tbody></table>
@@ -1247,9 +1324,9 @@ function render() {
   $('#titleClasse').textContent = [D.classe, D.periode].filter(Boolean).join(' — ') || 'Classe';
   $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; $('#optE').value = o.seuilE;
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
-  $('#optConseils').checked = o.conseils; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').value = o.matieres === true ? 'toujours' : (o.matieres || 'parfois'); $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
+  $('#optConseils').checked = o.conseils; $('#optOrient').checked = o.orientation; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').value = o.matieres === true ? 'toujours' : (o.matieres || 'parfois'); $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
-  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
+  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>` + orientSummary();
   $('#classText').value = D.classText || '';
   $('#classEdited').textContent = D.classEdited ? 'modifiée à la main' : '';
   const q = normN($('#search').value);
@@ -1258,11 +1335,16 @@ function render() {
 }
 function autoGrow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 function refreshCard(id) {
+  setTimeout(() => refreshCardNow(id), 0);
+}
+function refreshCardNow(id) {
   const st = D.students.find(s => s.id === id);
-  const el = $('#c_' + id); if (!el) return;
+  const el = $('#c_' + id); if (!el || !el.isConnected) return;
+  const focusSel = document.activeElement && el.contains(document.activeElement) && document.activeElement.dataset ? Object.entries(document.activeElement.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('') : '';
   const open = el.querySelector('details').open;
   el.outerHTML = studentCard(st);
   const n = $('#c_' + id); n.querySelector('details').open = open; autoGrow(n.querySelector('textarea'));
+  if (focusSel) { const f = n.querySelector(focusSel); if (f) f.focus(); }
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 async function copy(text) {
@@ -1278,13 +1360,19 @@ const base = () => ('appreciations_' + (D.classe || 'classe') + '_' + (D.opts.tr
 function exportTxt() {
   let o = `Appréciations générales — ${D.classe} — ${D.periode}\n\n`;
   o += `BILAN DE LA CLASSE\n${D.classText}\n\n`;
-  D.students.forEach(s => { o += `${s.name}${s.distinction ? ' — ' + DIST[s.distinction].toUpperCase() : ''}\n${s.text}\n\n`; });
+  D.students.forEach(s => {
+    o += `${s.name}${s.distinction ? ' — ' + DIST[s.distinction].toUpperCase() : ''}\n${s.text}\n`;
+    if (D.opts.orientation) { const a = A.get(s.id); ((s.orientation && s.orientation.voeux) || []).forEach((v, i) => { if (v && v.label) o += `  Vœu ${i + 1} : ${v.label} — avis ${AVIS[v.avis || ENG.avisPropose(a, v.label)].toLowerCase()}\n`; }); }
+    o += '\n';
+  });
   download(base() + '.txt', o, 'text/plain;charset=utf-8');
 }
 function exportCsv() {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const lines = [['Élève', 'Moyenne', 'Distinction', 'Appréciation'].map(q).join(';')];
-  D.students.forEach(s => { const a = A.get(s.id); lines.push([s.name, isNum(a.moy) ? a.moy.toFixed(2).replace('.', ',') : '', DIST[s.distinction] === '—' ? '' : DIST[s.distinction], s.text].map(q).join(';')); });
+  const O = D.opts.orientation;
+  const vo = (s, a) => { const V = (s.orientation && s.orientation.voeux) || []; const r = []; for (let i = 0; i < 3; i++) { const v = V[i] || {}; r.push(v.label || '', v.label ? AVIS[v.avis || ENG.avisPropose(a, v.label)] : ''); } return r; };
+  const lines = [['Élève', 'Moyenne', 'Distinction', 'Appréciation'].concat(O ? ['Vœu 1', 'Avis 1', 'Vœu 2', 'Avis 2', 'Vœu 3', 'Avis 3'] : []).map(q).join(';')];
+  D.students.forEach(s => { const a = A.get(s.id); lines.push([s.name, isNum(a.moy) ? a.moy.toFixed(2).replace('.', ',') : '', DIST[s.distinction] === '—' ? '' : DIST[s.distinction], s.text].concat(O ? vo(s, a) : []).map(q).join(';')); });
   lines.push(['Bilan de la classe', '', '', D.classText].map(q).join(';'));
   download(base() + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
@@ -1317,6 +1405,14 @@ function bind() {
     const card = e.target.closest('.student'); if (!card) return;
     const st = D.students.find(s => s.id === card.dataset.id);
     const f = e.target.dataset.f;
+    if (e.target.dataset.v !== undefined || e.target.dataset.av !== undefined) {
+      st.orientation = st.orientation || { voeux: [] };
+      const i = +(e.target.dataset.v ?? e.target.dataset.av);
+      st.orientation.voeux[i] = st.orientation.voeux[i] || { label: '', avis: '' };
+      if (e.target.dataset.v !== undefined) { st.orientation.voeux[i].label = e.target.value.trim(); if (!st.orientation.voeux[i].label) st.orientation.voeux[i].avis = ''; }
+      else st.orientation.voeux[i].avis = e.target.value;
+      regenOne(st, true); return;
+    }
     if (f === 'genre') { st.genre = e.target.value; st.genreFixe = true; regenOne(st, true); }
     else if (f === 'distinction') { st.distinction = e.target.value; st.distinctionFixe = true; regenOne(st, true); }
   });
@@ -1346,7 +1442,7 @@ function bind() {
   $('#search').addEventListener('input', render);
   const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number], optMat: ['matieres', v => v] };
   Object.entries(optMap).forEach(([id, [k, cv]]) => $('#' + id).addEventListener('change', e => { D.opts[k] = cv(e.target.value); regenAll(); }));
-  [['optPrenom', 'prenom'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
+  [['optPrenom', 'prenom'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optOrient', 'orientation'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
   $('#regenAll').addEventListener('click', () => {
     const n = D.students.filter(s => s.edited).length;
     const all = n ? confirm(`${n} appréciation(s) ont été modifiées à la main.\nOK : tout régénérer (vos modifications seront perdues)\nAnnuler : régénérer seulement les autres`) : false;
@@ -1370,9 +1466,15 @@ function regenOne(st, refresh) {
   else { const ta = $('#c_' + st.id + ' textarea'); if (ta && !st.edited) { ta.value = st.text; autoGrow(ta); } }
   renderSummaryOnly(); save();
 }
+function orientSummary() {
+  if (!D.opts.orientation) return '';
+  const c = { gt: 0, pro: 0, cap: 0, app: 0, autre: 0, none: 0 };
+  D.students.forEach(s => { const v = s.orientation && s.orientation.voeux && s.orientation.voeux[0]; if (v && v.label) c[ENG.voieOf(v.label)]++; else c.none++; });
+  return `<div class="osum">Vœu 1 : <b>${c.gt}</b> 2nde GT · <b>${c.pro}</b> 2nde pro · <b>${c.cap}</b> CAP · <b>${c.app}</b> apprentissage${c.autre ? ` · <b>${c.autre}</b> autre` : ''} · <b>${c.none}</b> sans vœu</div>`;
+}
 function renderSummaryOnly() {
   const cnt = k => D.students.filter(s => s.distinction === k).length;
-  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
+  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>` + orientSummary();
 }
 
 /* ---------------- Démarrage ---------------- */
