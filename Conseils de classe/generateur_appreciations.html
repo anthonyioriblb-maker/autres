@@ -56,6 +56,7 @@ textarea:focus{border-color:var(--brand)}
 .chip.pos{background:var(--ok-soft);color:var(--ok)} .chip.neg{background:var(--low-soft);color:var(--low)} .chip.need{background:var(--mid-soft);color:var(--mid)} .chip.none{background:#eef1f5;color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .spacer{flex:1}
+.alts{margin-top:8px;border-left:3px solid var(--brand);padding-left:10px}.alt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}.alt p{margin:0;flex:1;font-size:.92rem}
 .count{font-size:.82rem;color:var(--muted)} .count.over{color:var(--low);font-weight:600}
 details > summary{cursor:pointer;color:var(--brand);font-size:.9rem;margin-top:8px}
 table.appr{width:100%;border-collapse:collapse;margin-top:8px;font-size:.88rem}
@@ -122,6 +123,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label><span>Citer les matières</span><input type="checkbox" id="optMat"></label>
           <label><span>Version courte</span><input type="checkbox" id="optCourt"></label>
           <label><span>Mention en majuscules à la fin</span><input type="checkbox" id="optMention"></label>
+          <label><span>Ajouter un conseil concret</span><input type="checkbox" id="optConseils"></label>
         </div>
         <p class="small muted">Les distinctions proposées tiennent aussi compte des appréciations : pas de félicitations ni de compliments si un manque de travail ou un problème de comportement est signalé dans plusieurs matières.</p>
       </details>
@@ -471,184 +473,337 @@ const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 function joinFr(arr) { arr = arr.filter(Boolean); if (arr.length <= 1) return arr[0] || ''; return arr.slice(0, -1).join(', ') + ' et ' + arr[arr.length - 1]; }
 function list(subjects, max = 3) { const u = [...new Set(subjects)].slice(0, max); return joinFr(u.map(s => s.replace(/^./, c => c.toLowerCase()).replace(/^(svt|eps|emc|lv1|lv2)/i, x => x.toUpperCase()))); }
 
-function write(st, a, prop, opts, seed) {
+/* ---------- Rédaction : banque de formulations + choix sans répétition ---------- */
+// mots surveillés pour éviter les répétitions dans une même appréciation (radical, poids)
+const TRACK = [['professeur', 3], ['soulign', 3], ['reconna', 3], ['félicit', 3], ['compt', 3], ['attend', 2], ['ensemble', 2], ['trimestre', 2],
+  ['investi', 2], ['sérieu', 2], ['effort', 2], ['travail', 0.8], ['résultat', 1.2], ['disciplin', 1.2], ['apprentissage', 2.5], ['progr', 1.2],
+  ['poursuiv', 2.5], ['continu', 2.5], ['attitude', 2], ['comportement', 2], ['particip', 2], ['capacit', 2], ['remarquable', 3], ['excellen', 3],
+  ['exemplaire', 3], ['honorable', 3], ['bavard', 2], ['nui', 2.5], ['cependant', 3], ['toutefois', 3], ['néanmoins', 3], ['partout', 3],
+  ['appréci', 2.5], ['bravo', 3], ['rigueur', 2], ['réguli', 1.5], ['voie', 3], ['satisfais', 2.5], ['fragile', 2], ['insuffisan', 1.5],
+  ['difficult', 1.5], ['preuve', 3], ['agréable', 2.5], ['actif', 2], ['active', 2], ['oral', 2], ['progresser', 1.5], ['pour lui', 1], ['indispensable', 2.5], ['préoccup', 3], ['alarm', 3], ['bilan', 2.5], ['compliment', 3], ['encourag', 3]];
+function stems(t) { const n = t.toLowerCase(); return TRACK.filter(([s]) => n.includes(s)); }
+
+function write(st, a, prop, opts, seed, avoid) {
   const fem = a.genre === 'f';
   const g = (m, f) => fem ? f : m;
-  const IL = g('il', 'elle'), Il = g('Il', 'Elle'), LUI = g('lui', 'elle'), LE = g('le', 'la');
+  const IL = g('il', 'elle'), Il = g('Il', 'Elle'), LUI = g('lui', 'elle'), LE = g('le', 'la'), DELUI = g('de lui', 'd\'elle');
   const P = opts.prenom && st.prenom ? st.prenom : '';
   const S = a.S, lvl = a.level, nA = a.nA;
-  const sd = seed + '|' + (st.code || st.name || '');
-  const parts = [];
-  const withP = (x, y) => P ? x : y;
+  const sid = String(st.code || st.name || '');
+  const usage = opts._usage || new Map();
+  avoid = avoid || new Set();
   let named = !P;
-  const SUJ = () => { if (!named) { named = true; return P; } return Il; };
-
-  /* couverture : dans combien de disciplines une remarque revient */
-  const cov = (n) => !nA ? '' : n / nA >= 0.7 ? 'dans quasiment toutes les disciplines' : n / nA >= 0.4 ? 'dans de nombreuses disciplines' : n >= 2 ? 'dans plusieurs disciplines' : '';
-  const nomMat = s => s.replace(/^./, c => c.toLowerCase()).replace(/^(svt|eps|emc)/i, x => x.toUpperCase()).replace(/^(anglais|allemand|espagnol|italien)( lv\d)?/i, (m0, l) => l.toLowerCase());
+  const nameOr = () => { if (!named) { named = true; return P; } return Il; };
+  const withP = (x, y) => P ? x : y;
+  const vb = (list, s, p) => (list.length > 1 || /^(ses|les|des) /.test(list[0] || '')) ? p : s;
+  const cov = n => !nA ? '' : n / nA >= 0.7 ? 'dans quasiment toutes les disciplines' : n / nA >= 0.4 ? 'dans de nombreuses disciplines' : n >= 2 ? 'dans plusieurs disciplines' : '';
+  const nomMat = s => s.replace(/^./, c => c.toLowerCase()).replace(/^(svt|eps|emc)/i, x => x.toUpperCase());
   const enMat = list => { const u = [...new Set(list)].slice(0, 3).map(s => 'en ' + nomMat(s)); return u.length ? 'notamment ' + joinFr(u) : ''; };
 
-  /* disciplines où l'élève est surtout loué / surtout repris */
-  const POSK = ['travail', 'participation', 'comportement', 'attention', 'methode', 'effort'];
-  const BADK = ['travail', 'participation', 'comportement', 'attention', 'methode', 'effort'];
-  const posSubj = new Set(), badSubj = new Set();
-  POSK.forEach(k => a.T[k].pos.forEach(s => posSubj.add(s)));
-  BADK.forEach(k => a.T[k].neg.concat(a.T[k].need).forEach(s => badSubj.add(s)));
-  const onlyPos = [...posSubj].filter(s => !badSubj.has(s)), onlyBad = [...badSubj].filter(s => !posSubj.has(s));
-  const seriousAny = S.travail.isNeg || S.comportement.severe || (S.comportement.isNeg && S.comportement.strong);
-  const mixed = !seriousAny && onlyPos.length >= 2 && onlyBad.length >= 2 && lvl !== null && lvl <= 3;
+  const chosen = [];   // textes déjà retenus
+  const picks = [];    // identifiants retenus
+  function choose(slot, cands, prio = 5) {
+    cands = cands.filter(c => c && c.t);
+    if (!cands.length) return null;
+    const used = stems(chosen.join(' ')).map(x => x[0]);
+    let best = null, bs = Infinity;
+    cands.forEach((c, i) => {
+      const id = slot + ':' + (c.id || i);
+      const rep = stems(c.t).filter(([s]) => used.includes(s)).reduce((x, [, w]) => x + w, 0);
+      const sc = rep * 10 + (usage.get(id) || 0) * 3 + (avoid.has(id) ? 60 : 0) + (hash(seed + '|' + sid + '|' + id) % 1000) / 400;
+      if (sc < bs) { bs = sc; best = { ...c, id }; }
+    });
+    usage.set(best.id, (usage.get(best.id) || 0) + 1);
+    picks.push(best.id);
+    chosen.push(best.t);
+    return { t: best.t, prio, id: best.id };
+  }
+  const out = [];
+  const add = (r) => { if (r) out.push(r); return r; };
+  const MENTION = { felicitations: 'FÉLICITATIONS DU CONSEIL DE CLASSE', compliments: 'COMPLIMENTS DU CONSEIL DE CLASSE', encouragements: 'ENCOURAGEMENTS DU CONSEIL DE CLASSE' };
+  if (opts.mentionMaj && prop.distinction) chosen.push(MENTION[prop.distinction].toLowerCase());
 
-  /* ---- groupes nominaux ---- */
-  const posNoun = {
-    travail: () => pick(['son sérieux', 'son investissement', 'son application'], sd, 'nt'),
-    participation: () => pick(['sa participation active', 'sa pertinence à l\'oral'], sd, 'np'),
-    comportement: () => pick(['son attitude positive', 'son attitude agréable en classe'], sd, 'nc'),
-    attention: () => 'son attention en classe',
-    methode: () => pick(['sa rigueur', 'le soin apporté à son travail'], sd, 'nm'),
-    effort: () => pick(['ses efforts', 'ses efforts constants'], sd, 'ne'),
+  /* ---- groupes nominaux (plusieurs variantes) ---- */
+  const posNounV = {
+    travail: ['son sérieux', 'son investissement', 'son application', 'son implication'],
+    participation: ['sa participation active', 'sa pertinence à l\'oral', 'sa participation régulière'],
+    comportement: lvl !== null && lvl >= 4 ? ['son attitude positive', 'son attitude agréable en classe', 'son attitude irréprochable'] : ['son attitude positive', 'son attitude agréable en classe'],
+    attention: ['son attention en classe', 'sa concentration'],
+    methode: ['sa rigueur', 'le soin apporté à son travail', 'son organisation'],
+    effort: ['ses efforts', 'ses efforts constants', 'sa persévérance'],
+  };
+  const posAdjV = {
+    travail: [g('sérieux', 'sérieuse'), g('investi', 'investie'), g('appliqué', 'appliquée')],
+    comportement: ['agréable'],
+    attention: [g('attentif', 'attentive'), g('concentré', 'concentrée')],
+    methode: [g('rigoureux', 'rigoureuse'), g('organisé', 'organisée'), g('soigneux', 'soigneuse')],
+    effort: ['volontaire', g('persévérant', 'persévérante')],
   };
   const sevW = a.T.comportement.words.neg.join(' ');
-  const badNoun = {
-    travail: () => S.travail.isNeg ? pick(['son manque de travail personnel', 'son travail personnel insuffisant'], sd, 'bt') : 'un travail personnel encore irrégulier',
-    comportement: () => {
-      const sb = S.comportement.sub;
-      if (S.comportement.severe) return /insolen|irrespect|respect/.test(sevW) ? 'son attitude insolente et irrespectueuse' : 'son comportement inacceptable';
-      if (sb.parole && sb.parole >= sb.agitation && sb.parole >= sb.bavardage - sb.parole) return 'sa prise de parole inadaptée';
-      if (sb.bavardage && sb.bavardage >= sb.agitation) return S.comportement.strong ? 'ses bavardages incessants' : 'ses bavardages récurrents';
-      if (sb.agitation) return 'son agitation en classe';
-      return 'son comportement';
-    },
-    participation: () => S.participation.isNeg ? pick(['sa passivité en classe', 'son manque de participation'], sd, 'bp') : 'une participation encore trop discrète',
-    attention: () => S.attention.isNeg ? 'son manque de concentration' : 'une attention encore fragile',
-    methode: () => S.methode.oublis >= 2 ? 'les oublis récurrents de ses affaires' : 'son manque de rigueur',
-    effort: () => 'son manque d\'efforts',
-    absences: () => 'ses nombreuses absences',
-    retards: () => 'ses retards répétés',
+  const sb = S.comportement.sub;
+  const compType = S.comportement.severe ? (/insolen|irrespect|respect/.test(sevW) ? 'insolence' : 'grave')
+    : (sb.parole && sb.parole >= sb.agitation && sb.parole >= sb.bavardage - sb.parole) ? 'parole'
+    : (sb.bavardage && sb.bavardage >= sb.agitation) ? 'bavardage' : sb.agitation ? 'agitation' : 'autre';
+  const badNounV = {
+    travail: S.travail.isNeg ? ['son manque de travail personnel', 'son travail personnel insuffisant', 'un manque de travail personnel'] : ['un travail personnel encore irrégulier', 'un travail encore irrégulier'],
+    comportement: { insolence: ['son attitude insolente et irrespectueuse'], grave: ['son comportement inacceptable'], parole: ['sa prise de parole inadaptée'], bavardage: S.comportement.strong ? ['ses bavardages incessants'] : ['ses bavardages récurrents', 'des bavardages récurrents'], agitation: ['son agitation en classe', 'une agitation trop fréquente'], autre: ['un comportement à revoir'] }[compType],
+    participation: S.participation.isNeg ? ['sa passivité en classe', 'son manque de participation', 'une trop grande discrétion à l\'oral'] : ['une participation encore trop discrète', 'une participation encore timide'],
+    attention: S.attention.isNeg ? ['son manque de concentration', 'un manque d\'attention en classe'] : ['une attention encore fragile', 'une concentration encore irrégulière'],
+    methode: S.methode.oublis >= 2 ? ['les oublis récurrents de ses affaires', 'des oublis de matériel trop fréquents'] : ['son manque de rigueur', 'un manque d\'organisation'],
+    effort: ['son manque d\'efforts', 'un relâchement dans le travail'],
+    absences: ['ses nombreuses absences', 'des absences trop nombreuses'],
+    retards: ['ses retards répétés'],
   };
-  const plural = list => list.length > 1 || /^(ses|les) /.test(list[0] || '');
+  const pickVar = (arr, i) => arr[i % arr.length];
+
+  /* ---- analyse de la situation ---- */
+  const lazy = S.travail.isNeg || S.effort.isNeg;
+  const POSK = ['travail', 'participation', 'comportement', 'attention', 'methode', 'effort'];
+  const posSubj = new Set(), badSubj = new Set();
+  POSK.forEach(k => a.T[k].pos.forEach(s => posSubj.add(s)));
+  POSK.forEach(k => a.T[k].neg.concat(a.T[k].need).forEach(s => badSubj.add(s)));
+  const onlyPos = [...posSubj].filter(s => !badSubj.has(s)), onlyBad = [...badSubj].filter(s => !posSubj.has(s));
+  const sevComp = S.comportement.severe || (S.comportement.isNeg && S.comportement.strong);
+  const seriousAny = S.travail.isNeg || sevComp;
+  const mixed = !seriousAny && onlyPos.length >= 2 && onlyBad.length >= 2 && lvl !== null && lvl <= 3;
+  const posK = POSK.filter(k => S[k].isPos && !(k === 'effort' && S.travail.isPos)).slice(0, 3);
 
   /* ---- 1. Bilan des résultats ---- */
-  const lazy = S.travail.isNeg || S.effort.isNeg;
-  const openers = {
-    5: [withP(`${P} réalise un trimestre exemplaire dans l'ensemble des disciplines.`, 'Trimestre exemplaire dans l\'ensemble des disciplines.'), withP(`Excellent trimestre pour ${P} !`, 'Excellent trimestre !'), withP(`${P} réalise un excellent trimestre.`, 'Excellent trimestre.')],
-    4: [withP(`${P} obtient des résultats très honorables dans quasiment toutes les disciplines.`, 'Des résultats très honorables dans quasiment toutes les disciplines.'), withP(`Très bon trimestre pour ${P} !`, 'Très bon trimestre !'), withP(`${P} réalise un très bon trimestre.`, 'Très bon trimestre.')],
-    3: [withP(`${P} réalise un bon trimestre dans quasiment toutes les disciplines.`, 'Bon trimestre dans quasiment toutes les disciplines.'), withP(`Bon trimestre pour ${P}.`, 'Bon trimestre.'), withP(`${P} obtient de bons résultats ce trimestre.`, 'De bons résultats ce trimestre.')],
-    2: [withP(`Trimestre correct pour ${P}, mais les résultats restent fragiles.`, 'Trimestre correct, mais les résultats restent fragiles.'), withP(`Les résultats de ${P} sont corrects mais encore fragiles.`, 'Des résultats corrects mais encore fragiles.')],
-    1: [withP(`Trimestre fragile pour ${P}.`, 'Trimestre fragile.'), withP(`Les résultats de ${P} sont insuffisants ce trimestre.`, 'Des résultats insuffisants ce trimestre.')],
-    0: lazy ? [withP(`${P} réalise un trimestre très faible : les résultats sont alarmants.`, 'Trimestre très faible : les résultats sont alarmants.'), withP(`Trimestre très insuffisant pour ${P} : les résultats sont alarmants.`, 'Trimestre très insuffisant : les résultats sont alarmants.')]
-           : [withP(`Trimestre très faible pour ${P}.`, 'Trimestre très faible.'), withP(`Les résultats de ${P} sont très insuffisants ce trimestre.`, 'Des résultats très insuffisants ce trimestre.')],
+  const OPEN = {
+    5: [withP(`${P} réalise un trimestre exemplaire dans l'ensemble des disciplines.`, 'Trimestre exemplaire dans l\'ensemble des disciplines.'), withP(`Excellent trimestre pour ${P} !`, 'Excellent trimestre !'),
+        withP(`${P} obtient d'excellents résultats dans toutes les disciplines.`, 'D\'excellents résultats dans toutes les disciplines.'), withP(`Trimestre remarquable pour ${P}.`, 'Trimestre remarquable.'),
+        withP(`${P} réalise un excellent trimestre.`, 'Excellent trimestre.')],
+    4: [withP(`${P} obtient des résultats très honorables dans quasiment toutes les disciplines.`, 'Des résultats très honorables dans quasiment toutes les disciplines.'), withP(`Très bon trimestre pour ${P}.`, 'Très bon trimestre.'),
+        withP(`${P} réalise un très bon trimestre.`, 'Très bon trimestre.'), withP(`Les résultats de ${P} sont très satisfaisants ce trimestre.`, 'Des résultats très satisfaisants ce trimestre.'),
+        withP(`${P} obtient de très bons résultats, solides dans l'ensemble des disciplines.`, 'De très bons résultats, solides dans l\'ensemble des disciplines.')],
+    3: [withP(`${P} réalise un bon trimestre dans quasiment toutes les disciplines.`, 'Bon trimestre dans quasiment toutes les disciplines.'), withP(`Bon trimestre pour ${P}.`, 'Bon trimestre.'),
+        withP(`${P} obtient de bons résultats ce trimestre.`, 'De bons résultats ce trimestre.'), withP(`Les résultats de ${P} sont satisfaisants.`, 'Les résultats sont satisfaisants.'),
+        withP(`Bilan satisfaisant pour ${P} ce trimestre.`, 'Bilan satisfaisant ce trimestre.')],
+    2: [withP(`Trimestre correct pour ${P}, mais les résultats restent fragiles.`, 'Trimestre correct, mais les résultats restent fragiles.'), withP(`Les résultats de ${P} sont corrects mais encore fragiles.`, 'Des résultats corrects mais encore fragiles.'),
+        withP(`${P} obtient des résultats tout juste satisfaisants ce trimestre.`, 'Des résultats tout juste satisfaisants ce trimestre.'), withP(`Bilan encore fragile pour ${P} : les résultats sont tout juste corrects.`, 'Bilan encore fragile : les résultats sont tout juste corrects.')],
+    1: [withP(`Trimestre insuffisant pour ${P}.`, 'Trimestre insuffisant.'), withP(`Les résultats de ${P} sont insuffisants ce trimestre.`, 'Des résultats insuffisants ce trimestre.'),
+        withP(`Bilan préoccupant pour ${P} : les résultats sont insuffisants dans de nombreuses disciplines.`, 'Bilan préoccupant : les résultats sont insuffisants dans de nombreuses disciplines.'), withP(`${P} termine le trimestre avec des résultats insuffisants.`, 'Le trimestre se termine avec des résultats insuffisants.')],
+    0: lazy
+      ? [withP(`${P} réalise un trimestre très insuffisant : les résultats sont alarmants.`, 'Trimestre très insuffisant : les résultats sont alarmants.'), withP(`Trimestre très préoccupant pour ${P} : les résultats sont alarmants.`, 'Trimestre très préoccupant : les résultats sont alarmants.'), withP(`Les résultats de ${P} sont alarmants ce trimestre.`, 'Les résultats sont alarmants ce trimestre.')]
+      : [withP(`Trimestre très difficile pour ${P}.`, 'Trimestre très difficile.'), withP(`Les résultats de ${P} sont très insuffisants ce trimestre.`, 'Des résultats très insuffisants ce trimestre.'), withP(`Bilan très préoccupant pour ${P}.`, 'Bilan très préoccupant.')],
   };
-  let open;
-  if (mixed) open = pick([withP(`Trimestre en demi-teinte pour ${P} :`, 'Trimestre en demi-teinte :'), 'C\'est un bilan mitigé :', withP(`Bilan en demi-teinte pour ${P} :`, 'Bilan en demi-teinte :')], sd, 'open');
-  else open = lvl === null ? (P ? `Bilan du trimestre pour ${P}.` : '') : pick(openers[lvl], sd, 'open');
-  if (P && open.includes(P)) named = true;
-  if (a.delta !== null) {
-    if (a.delta >= 1.5) open = open.replace(/[.!]$/, '') + (lvl >= 3 ? ', en net progrès !' : '. Les résultats sont toutefois en net progrès.');
-    else if (a.delta >= 0.7) open = open.replace(/[.!]$/, '') + (lvl >= 3 ? ', en progrès.' : '. Les résultats sont toutefois en progrès.');
-    else if (a.delta <= -1.5) open += ' La moyenne est en nette baisse par rapport au trimestre précédent.';
-    else if (a.delta <= -0.7) open += ' La moyenne est en baisse par rapport au trimestre précédent.';
+  const MIXOPEN = [withP(`Trimestre en demi-teinte pour ${P} :`, 'Trimestre en demi-teinte :'), withP(`C'est un bilan mitigé pour ${P} :`, 'C\'est un bilan mitigé :'), withP(`Bilan contrasté pour ${P} :`, 'Bilan contrasté :'), withP(`Trimestre contrasté pour ${P} :`, 'Trimestre contrasté :')];
+
+  let openR;
+  if (mixed) {
+    // phrase « dans certaines disciplines… alors que dans d'autres… »
+    const badK = POSK.filter(k => S[k].subjectsBad.length).sort((x, y) => S[y].bad - S[x].bad).slice(0, 3);
+    const pk = posK.length ? posK : POSK.filter(k => S[k].pos).slice(0, 2);
+    const wPos = opts.matieres ? ` (${enMat(onlyPos)})` : '', wBad = opts.matieres ? ` (${enMat(onlyBad)})` : '';
+    const cands = [];
+    MIXOPEN.forEach((o, oi) => [0, 1, 2].forEach(v => {
+      const pn = pk.map(k => pickVar(posNounV[k], v + oi)), bn = badK.map(k => pickVar(badNounV[k], v));
+      const s = [
+        `dans certaines disciplines${wPos}, on souligne ${joinFr(pn)}, alors que dans d'autres${wBad}, ${joinFr(bn)} ${vb(bn, 'nuit', 'nuisent')} à ses apprentissages.`,
+        `${IL} sait s'investir dans certaines disciplines${wPos}, où l'on apprécie ${joinFr(pn)}, mais ailleurs${wBad}, ${joinFr(bn)} ${vb(bn, 'freine', 'freinent')} sa progression.`,
+        `si l'on apprécie ${joinFr(pn)} dans certaines disciplines${wPos}, ${joinFr(bn)} ${vb(bn, 'pénalise', 'pénalisent')} ailleurs ses résultats${wBad}.`,
+      ][v];
+      cands.push({ id: oi + '-' + v, t: o + ' ' + s });
+    }));
+    openR = add(choose('mix', cands, 10));
+  } else {
+    openR = add(choose('open' + lvl, (lvl === null ? [P ? `Bilan du trimestre pour ${P}.` : ''] : OPEN[lvl]).map((t, i) => ({ id: i, t })), 10));
   }
-  parts.push(open);
-  if (!mixed && a.hetero && lvl >= 3) parts.push(opts.matieres && a.below10.length ? `Les résultats restent toutefois plus fragiles ${enMat(a.below10.map(m => m.nom || m.matiere)).replace(/^notamment /, '')}.` : 'Les résultats restent toutefois hétérogènes.');
-  if (!mixed && lvl !== null && lvl <= 1 && (S.resultats.isNeg || lvl <= 1) && !lazy) {
-    const su = SUJ(); parts.push(pick([`${su} rencontre de grandes difficultés dans de nombreuses disciplines.`, `${su} rencontre des difficultés importantes.`], sd, 'diff'));
+  if (openR && P && openR.t.includes(P)) named = true;
+
+  if (a.delta !== null) {
+    const d = a.delta;
+    const c = d >= 1.5 ? ['Les progrès sont nets par rapport au trimestre précédent.', 'La moyenne progresse nettement depuis le trimestre précédent.', 'Le déclic semble avoir eu lieu : les progrès sont nets.']
+      : d >= 0.7 ? ['Des progrès sont visibles par rapport au trimestre précédent.', 'La moyenne est en progrès par rapport au trimestre précédent.']
+      : d <= -1.5 ? ['La moyenne est en nette baisse par rapport au trimestre précédent.', 'Les résultats sont en net recul depuis le trimestre précédent.']
+      : d <= -0.7 ? ['Les résultats sont en léger recul par rapport au trimestre précédent.', 'La moyenne est en baisse par rapport au trimestre précédent.'] : [];
+    add(choose('evo', c.map((t, i) => ({ id: (d > 0 ? 'p' : 'm') + i, t })), 6));
+  }
+  if (!mixed && a.hetero && lvl >= 3) add(choose('het', (opts.matieres && a.below10.length
+    ? [`Les résultats restent toutefois plus fragiles ${enMat(a.below10.map(m => m.nom || m.matiere)).replace(/^notamment /, '')}.`]
+    : ['Les résultats restent toutefois hétérogènes.', 'Certaines disciplines restent toutefois plus fragiles.', 'Les résultats sont cependant inégaux selon les disciplines.']).map((t, i) => ({ id: i, t })), 4));
+  if (!mixed && lvl !== null && lvl <= 2 && a.strong.length >= 2 && !opts.court) {
+    const su = nameOr();
+    add(choose('cap', [`${su} montre pourtant de réelles capacités dans certaines disciplines.`, 'De réelles capacités apparaissent pourtant dans certaines disciplines.'].map((t, i) => ({ id: i, t })), 3));
+  }
+  if (!mixed && lvl !== null && lvl <= 1 && !lazy) {
+    const su = nameOr();
+    const c = [`${su} rencontre de grandes difficultés dans de nombreuses disciplines.`, 'Les difficultés restent importantes dans de nombreuses disciplines.'];
+    if (S.travail.isPos || S.effort.isPos) c.push(`${su} rencontre des difficultés importantes, malgré une réelle volonté de bien faire.`);
+    add(choose('diff', c.map((t, i) => ({ id: i, t })), 7));
   }
 
-  /* ---- 2. Ce que soulignent les professeurs ---- */
-  const posK = POSK.filter(k => S[k].isPos && !(k === 'effort' && S.travail.isPos)).slice(0, 3);
-  const posN = posK.map(k => posNoun[k]());
-  let posSentence = '';
-  if (mixed) {
-    // structure « dans certaines disciplines… alors que dans d'autres… »
-    const badK = BADK.filter(k => S[k].subjectsBad.length).sort((x, y) => S[y].bad - S[x].bad).slice(0, 3);
-    const bn = badK.map(k => badNoun[k]());
-    const pn = posN.length ? posN : POSK.filter(k => S[k].pos).slice(0, 2).map(k => posNoun[k]());
-    const wPos = opts.matieres ? ` (${enMat(onlyPos)})` : '', wBad = opts.matieres ? ` (${enMat(onlyBad)})` : '';
-    posSentence = `dans certaines disciplines${wPos}, on souligne ${joinFr(pn)}, alors que dans d'autres${wBad}, ${joinFr(bn)} ${plural(bn) ? 'nuisent' : 'nuit'} à ses apprentissages.`;
-    parts[parts.length - 1] = parts[parts.length - 1] + ' ' + posSentence;
-  } else if (posN.length) {
+  /* ---- 2. Points positifs relevés ---- */
+  let hasPos = false;
+  if (!mixed && posK.length) {
+    hasPos = true;
     const c = cov(Math.max(...posK.map(k => S[k].subjectsPos.length)));
-    const who = c === 'dans quasiment toutes les disciplines' ? pick(['L\'ensemble de ses professeurs souligne', 'Partout, on souligne'], sd, 'who') : pick(['Ses professeurs soulignent', 'Ses professeurs reconnaissent'], sd, 'who');
-    posSentence = `${who} ${joinFr(posN)}.`;
-    parts.push(posSentence);
+    const high = c === 'dans quasiment toutes les disciplines';
+    const cands = [];
+    [0, 1, 2].forEach(v => {
+      const N = joinFr(posK.map(k => pickVar(posNounV[k], v)));
+      cands.push({ id: 'sou' + v, t: `Ses professeurs soulignent ${N}.` });
+      cands.push({ id: 'rec' + v, t: `Ses professeurs reconnaissent ${N}.` });
+      cands.push({ id: 'app' + v, t: `On apprécie ${N}.` });
+      if (high) { cands.push({ id: 'par' + v, t: `Partout, on souligne ${N}.` }); cands.push({ id: 'ens' + v, t: `L'ensemble de ses professeurs apprécie ${N}.` }); }
+    });
+    const adjK = posK.filter(k => posAdjV[k]);
+    if (adjK.length) [0, 1].forEach(v => {
+      const A = joinFr(adjK.map(k => pickVar(posAdjV[k], v)));
+      const act = S.participation.isPos ? ' et participe activement en classe' : '';
+      const su = P && !named ? P : Il;
+      cands.push({ id: 'adj' + v, t: act ? `${cap(A)}, ${su === Il ? IL : su} participe activement en classe.` : `${su} se montre ${A}.` });
+      cands.push({ id: 'eleve' + v, t: `C'est ${g('un élève', 'une élève')} ${A}${act ? ', qui' + act.replace(' et ', ' ') : ''}.` });
+    });
+    const r = add(choose('pos', cands, 6));
+    if (r && P && r.t.startsWith(P)) named = true;
   }
 
   /* ---- 3. Points à améliorer ---- */
   const issues = [];
   if (!mixed) {
-    if (S.comportement.isNeg || S.comportement.isNeed) issues.push({ k: 'comportement', w: S.comportement.isNeg ? 3 : 2, serious: S.comportement.severe || (S.comportement.isNeg && S.comportement.strong) });
+    if (S.comportement.isNeg || S.comportement.isNeed) issues.push({ k: 'comportement', w: S.comportement.isNeg ? 3 : 2, serious: sevComp });
     if (S.travail.isNeg) issues.push({ k: 'travail', w: 3.2, serious: true });
     else if (S.travail.isNeed) issues.push({ k: 'travail', w: 2 });
     if (S.effort.isNeg && !S.travail.isNeg) issues.push({ k: 'effort', w: 2 });
     if (S.attention.isNeg || S.attention.isNeed) issues.push({ k: 'attention', w: S.attention.isNeg ? 2 : 1 });
     if (S.participation.isNeg || S.participation.isNeed) issues.push({ k: 'participation', w: S.participation.isNeg ? 1.5 : 1 });
     if (S.methode.isNeg || S.methode.isNeed) issues.push({ k: 'methode', w: 1 });
-  } else {
-    if (S.travail.isNeg) issues.push({ k: 'travail', w: 3.2, serious: S.travail.strong, done: true });
-    if (S.comportement.severe) issues.push({ k: 'comportement', w: 3, serious: true, done: true });
   }
   if (a.absTrop) issues.push({ k: 'absences', w: 2.5 });
   if (a.retardsTrop) issues.push({ k: 'retards', w: 1 });
   issues.sort((x, y) => y.w - x.w);
   const keep = issues.slice(0, opts.court ? 2 : 4);
   const serious = keep.filter(x => x.serious);
-  const hasPos = !!posSentence || (lvl !== null && lvl >= 3);
+  const leadPos = (hasPos || (lvl !== null && lvl >= 3)) && !mixed;
+  const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
+
   serious.forEach((x, i) => {
-    const lead = i === 0 && hasPos && !mixed ? 'Cependant, ' : (i > 0 ? 'Par ailleurs, ' : '');
-    let t;
+    const lead = i === 0 ? (leadPos ? ['Cependant, ', 'Toutefois, ', 'Néanmoins, '] : ['']) : ['Par ailleurs, ', 'De plus, '];
+    let base = [];
     if (x.k === 'travail') {
       const c = cov(S.travail.subjectsBad.length);
       const w = opts.matieres ? ` (${enMat(S.travail.subjectsBad)})` : '';
-      if (c === 'dans quasiment toutes les disciplines') t = pick([`son manque d'investissement est déploré par l'ensemble de ses professeurs${w}`, `son manque de travail personnel est souligné dans quasiment toutes les disciplines${w}`], sd, 'st1');
-      else t = `son manque de travail personnel est souligné ${c || 'par ses professeurs'}${w}`;
-      if (lvl !== null && lvl <= 1) t += ' : c\'est la principale cause de ses résultats insuffisants';
-      else if (lvl === 2) t += ' et fragilise ses résultats';
+      const suf = lvl !== null && lvl <= 1 ? [' : c\'est la principale cause de ses résultats insuffisants', ' et explique en grande partie ses résultats'] : lvl === 2 ? [' et fragilise ses résultats', ' et l\'empêche de consolider ses résultats'] : [''];
+      const core = c === 'dans quasiment toutes les disciplines'
+        ? [`son manque de travail personnel est souligné dans quasiment toutes les disciplines${w}`, `son manque d'investissement est déploré par l'ensemble de ses professeurs${w}`, `le manque de travail est relevé dans quasiment toutes les disciplines${w}`]
+        : [`son manque de travail personnel est souligné ${c || 'par ses professeurs'}${w}`, `un manque de travail est relevé ${c || 'par ses professeurs'}${w}`, `le travail personnel est jugé insuffisant ${c || 'par ses professeurs'}${w}`];
+      core.forEach((cr, ci) => suf.forEach((sf, si) => base.push({ id: ci + '-' + si, t: cr + sf })));
     } else {
+      const c = cov(S.comportement.subjectsBad.length) || 'par plusieurs professeurs';
       const w = opts.matieres ? ` (${enMat(S.comportement.subjectsBad)})` : '';
-      const bnc = badNoun.comportement(), cc = cov(S.comportement.subjectsBad.length) || 'par plusieurs professeurs';
-      if (S.comportement.severe) t = `${bnc} en classe${w} n'est pas acceptable`;
-      else if (bnc === 'sa prise de parole inadaptée') t = `sa prise de parole, jugée inadaptée ${cc}${w}, gêne le travail de la classe : elle doit être mieux maîtrisée`;
-      else if (bnc === 'son agitation en classe') t = `son agitation, signalée ${cc}${w}, nuit à son travail comme à celui de la classe : elle doit cesser`;
-      else if (/bavardages/.test(bnc)) t = `${bnc}, signalés ${cc}${w}, nuisent à son travail comme à celui de la classe : ils doivent cesser`;
-      else t = `son comportement, signalé ${cc}${w}, nuit à son travail comme à celui de la classe : il doit changer`;
+      base = ({
+        insolence: [`son attitude insolente et irrespectueuse en classe${w} n'est pas acceptable`, `son manque de respect envers les adultes${w} n'est pas acceptable`, `son comportement irrespectueux, signalé ${c}${w}, n'est pas acceptable`],
+        grave: [`son comportement en classe${w} n'est pas acceptable`, `son attitude en classe, signalée ${c}${w}, n'est pas acceptable`],
+        bavardage: [`ses bavardages incessants, signalés ${c}${w}, nuisent à son travail comme à celui de la classe : ils doivent cesser`, `les bavardages, relevés ${c}${w}, perturbent le travail de la classe et doivent cesser`, `${IL} doit impérativement cesser ses bavardages, signalés ${c}${w}`],
+        agitation: [`son agitation, signalée ${c}${w}, nuit à son travail comme à celui de la classe : elle doit cesser`, `${IL} se montre trop souvent ${g('dissipé', 'dissipée')} ${c}${w}, ce qui perturbe le travail de la classe`],
+        parole: [`sa prise de parole, jugée inadaptée ${c}${w}, gêne le travail de la classe : elle doit être mieux maîtrisée`, `${IL} doit apprendre à maîtriser sa prise de parole, jugée inadaptée ${c}${w}`],
+        autre: [`son comportement, signalé ${c}${w}, doit changer`],
+      })[compType].map((t, j) => ({ id: j, t }));
     }
-    parts.push(cap(lead + t) + '.');
+    const cands = [];
+    lead.forEach((l, li) => base.forEach(b => {
+      let t = b.t;
+      if (!named && P && t.startsWith(IL + ' ')) t = P + t.slice(IL.length);
+      cands.push({ id: li + '|' + b.id, t: cap(l ? l + t : t) + '.' });
+    }));
+    const r = add(choose('ser-' + x.k, cands, 9));
+    if (r && P && r.t.includes(P)) named = true;
   });
-  const others = keep.filter(x => !x.serious && !x.done).map(x => badNoun[x.k]());
+
+  const others = keep.filter(x => !x.serious);
   if (others.length) {
-    const lead = serious.length ? 'De plus, ' : (hasPos ? pick(['Cependant, ', 'Toutefois, '], sd, 'conn') : '');
-    parts.push(cap(lead + joinFr(others) + ' ' + (plural(others) ? 'nuisent' : 'nuit') + ' à ses apprentissages') + '.');
+    const onlyPart = others.length === 1 && others[0].k === 'participation' && !serious.length;
+    const onlyAtt = others.length === 1 && others[0].k === 'attention' && !serious.length;
+    const leads = serious.length ? ['De plus, ', 'Par ailleurs, '] : leadPos ? ['Cependant, ', 'Toutefois, ', 'Néanmoins, '] : [''];
+    const cands = [];
+    [0, 1].forEach(v => {
+      const N = others.map(x => pickVar(badNounV[x.k], v));
+      leads.forEach((l, li) => [
+        `${joinFr(N)} ${vb(N, 'nuit', 'nuisent')} à ses apprentissages`,
+        `${joinFr(N)} ${vb(N, 'freine', 'freinent')} sa progression`,
+        `${joinFr(N)} ${vb(N, 'pénalise', 'pénalisent')} ses résultats`,
+        `${joinFr(N)} l'${vb(N, 'empêche', 'empêchent')} de progresser davantage`,
+      ].forEach((t, ti) => cands.push({ id: v + '.' + li + '.' + ti, t: cap(l ? l + t : t) + '.' })));
+    });
+    if (onlyPart && S.participation.isNeed || onlyPart && S.participation.isNeg) {
+      cands.push({ id: 'p1', t: `Il faudra ${leadPos ? 'néanmoins ' : ''}vaincre sa timidité et participer plus activement en classe.` });
+      cands.push({ id: 'p2', t: `${P && !named ? P : Il} gagnerait ${leadPos ? 'cependant ' : ''}à participer davantage à l'oral.` });
+      cands.push({ id: 'p3', t: `Une participation plus active lui permettrait ${leadPos ? 'toutefois ' : ''}de progresser encore.` });
+    }
+    if (onlyAtt) cands.push({ id: 'a1', t: `Il faudra ${leadPos ? 'cependant ' : ''}veiller à rester ${g('concentré', 'concentrée')} tout au long des cours.` });
+    const r = add(choose('oth', cands, 5));
+    if (r && P && r.t.startsWith(P)) named = true;
   }
 
-  /* ---- 4. Conclusion (voix du conseil) ---- */
+  /* ---- 4. Conseil concret ---- */
   const D = prop.distinction;
-  const bad = keep.map(x => x.k).concat(mixed ? ['mixte'] : []);
-  const sT = serious.some(x => x.k === 'travail'), sC = serious.some(x => x.k === 'comportement');
-  let end = '';
-  if (D === 'felicitations') end = pick([`Tous ses professeurs ${LE} félicitent pour cet investissement remarquable !`, 'Son souci du travail bien fait l\'honore.', opts.mentionMaj ? `Nous comptons sur ${LUI} pour poursuivre ainsi !` : withP(`Félicitations, qu'${IL} continue ainsi !`, 'Félicitations, il faut continuer ainsi !')], sd, 'end');
-  else if (D === 'compliments') end = bad.length ? pick([`Nous comptons sur ${LUI} pour tenir compte de ces remarques.`, 'Il faudra en tenir compte pour progresser davantage.'], sd, 'end') : pick([`Nous comptons sur ${LUI} pour poursuivre ainsi !`, 'Il faut poursuivre ainsi.'], sd, 'end');
-  else if (D === 'encouragements') end = pick([`Ses efforts doivent se poursuivre : nous comptons sur ${LUI} !`, 'Il faut persévérer dans cette voie.'], sd, 'end');
-  else if (sC && sT) end = pick([`Nous attendons de ${LUI} un changement radical d'attitude et un véritable travail personnel dès le prochain trimestre.`, `Il va falloir absolument qu'${IL} se mette au travail et adopte un meilleur comportement au prochain trimestre.`], sd, 'end');
-  else if (sC) end = S.comportement.severe ? pick([`Il va falloir absolument qu'${IL} adopte un meilleur comportement au prochain trimestre.`, `Nous attendons de ${LUI} un changement d'attitude immédiat.`], sd, 'end') : pick([`Nous attendons de ${LUI} une attitude plus posée dès le prochain trimestre.`, `Ce comportement doit changer dès le prochain trimestre.`], sd, 'end');
-  else if (sT) end = (a.potentiel || (lvl !== null && lvl >= 2))
-    ? pick([`${Il} a les capacités pour réussir : nous attendons de ${LUI} qu'${IL} les exploite par un travail sérieux et régulier.`, 'Les capacités sont là, mais sans un travail personnel sérieux et régulier, les résultats ne progresseront pas.'], sd, 'end')
-    : pick([`Nous attendons de ${LUI} un réel sursaut au prochain trimestre : il faut se mettre au travail dès maintenant.`, 'Un sursaut est indispensable : le travail personnel doit devenir sérieux et régulier.'], sd, 'end');
-  else if (mixed) end = pick([`Nous attendons de ${LUI} qu'${IL} généralise ses efforts à l'ensemble des disciplines.`, `Nous attendons de ${LUI} un investissement homogène dans toutes les disciplines.`], sd, 'end');
-  else if (lvl !== null && lvl <= 1) end = pick([`Qu'${IL} n'hésite pas à solliciter l'aide de ses professeurs : ses efforts seront récompensés.`, `${Il} doit s'efforcer de comprendre ce qui ne va pas et ne pas hésiter à solliciter de l'aide.`], sd, 'end');
-  else if (bad.includes('participation') && bad.length === 1) end = pick([`Il faudra vaincre sa timidité et participer plus activement afin de progresser davantage.`, 'S\'investir davantage à l\'oral lui permettrait de progresser encore.'], sd, 'end');
-  else if (bad.length) end = pick([`Nous comptons sur ${LUI} pour y remédier au prochain trimestre.`, `Nous attendons de ${LUI} des efforts en ce sens au prochain trimestre.`], sd, 'end');
-  else if (lvl !== null && lvl >= 3) end = pick(['Il faut poursuivre ainsi.', `Nous comptons sur ${LUI} pour poursuivre dans cette voie !`], sd, 'end');
-  else if (lvl === 2) end = pick(['Un travail plus régulier permettra de consolider les résultats.', 'Il faut poursuivre les efforts pour consolider les acquis.'], sd, 'end');
-  if (opts.troisieme && sT && opts.trimestre !== 'T3') end += ' Le brevet et l\'orientation se préparent dès maintenant.';
-  if (opts.trimestre === 'T3' && end && /poursuiv|continu/.test(end)) end = end.replace(/[.!]$/, '') + '. Bonne continuation !';
-  if (end) parts.push(end);
-  if (opts.mentionMaj && D) parts.push({ felicitations: 'FÉLICITATIONS DU CONSEIL DE CLASSE', compliments: 'COMPLIMENTS DU CONSEIL DE CLASSE', encouragements: 'ENCOURAGEMENTS DU CONSEIL DE CLASSE' }[D]);
+  const main = keep.length ? keep[0].k : (lvl !== null && lvl <= 1 ? 'difficultes' : mixed ? 'mixte' : '');
+  if (opts.conseils && !opts.court && main && D !== 'felicitations') {
+    const ADV = {
+      travail: ['Reprendre ses leçons chaque soir et faire avec soin le travail demandé est indispensable.', 'Il faut apprendre ses leçons au fur et à mesure, sans attendre les évaluations.', 'Un travail régulier à la maison, avec les leçons revues chaque soir, est la clé pour progresser.'],
+      effort: ['Il faut apprendre ses leçons au fur et à mesure, sans attendre les évaluations.', 'Un travail régulier à la maison est la clé pour progresser.'],
+      participation: [`Oser lever la main, même sans être ${g('sûr', 'sûre')} de sa réponse, l'aidera à progresser.`, 'Préparer une question ou une remarque par cours peut l\'aider à prendre la parole.'],
+      attention: [`Rester ${g('concentré', 'concentrée')} jusqu'à la fin de chaque cours est essentiel.`, 'Prendre des notes et suivre activement les explications l\'aidera à rester attentif.'.replace('attentif', g('attentif', 'attentive'))],
+      methode: ['Tenir son agenda à jour et vérifier son cartable chaque soir éviterait les oublis.', 'Plus de soin et d\'organisation dans ses cahiers l\'aideront à mieux réviser.'],
+      comportement: compType === 'parole' || compType === 'bavardage' ? ['Lever la main avant de prendre la parole et écouter les autres sont des attitudes à acquérir.'] : [],
+      absences: ['Une présence régulière en cours est indispensable pour progresser.'],
+      difficultes: [`Les dispositifs d'aide, comme Devoirs faits, peuvent l'aider à surmonter ses difficultés.`, `Qu'${IL} n'hésite pas à poser des questions et à solliciter l'aide de ses professeurs.`],
+      mixte: [],
+    }[main] || [];
+    add(choose('adv-' + main, ADV.map((t, i) => ({ id: i, t })), 2));
+  }
 
-  // le prénom apparaît au moins une fois
-  let txt = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ');
-  if (P && !txt.includes(P)) txt = txt.replace(new RegExp('\\b' + Il + '\\b'), P);
+  /* ---- 5. Conclusion ---- */
+  const sT = serious.some(x => x.k === 'travail'), sC = serious.some(x => x.k === 'comportement');
+  const bad = keep.length > 0 || mixed;
+  let E;
+  if (D === 'felicitations') E = [`Tous ses professeurs ${LE} félicitent pour cet investissement remarquable !`, 'Son souci du travail bien fait l\'honore.', 'Bravo pour ce trimestre remarquable !', 'C\'est un exemple pour la classe.', `Nous comptons sur ${LUI} pour poursuivre ainsi !`, 'Son investissement est un modèle pour toute la classe.', 'Il faut continuer ainsi !'];
+  else if (D === 'compliments') E = bad ? [`Nous comptons sur ${LUI} pour corriger ces points.`, `En corrigeant ce point, ${IL} peut encore progresser.`, 'Il faudra en tenir compte pour aller encore plus loin.']
+    : [`Nous comptons sur ${LUI} pour poursuivre ainsi !`, 'Il faut poursuivre dans cette voie.', 'C\'est un trimestre très encourageant : il faut continuer ainsi.', 'Bravo, il faut maintenir ce bon niveau !'];
+  else if (D === 'encouragements') E = [`Ses efforts doivent se poursuivre : nous comptons sur ${LUI} !`, 'Il faut persévérer dans cette voie.', 'Ces efforts sont encourageants : il faut les poursuivre.', `Qu'${IL} continue ainsi, ses efforts finiront par payer !`];
+  else if (sC && sT) E = [`Nous attendons ${DELUI} un changement radical d'attitude et un véritable travail personnel dès le prochain trimestre.`, `Il va falloir absolument qu'${IL} se mette au travail et adopte un meilleur comportement au prochain trimestre.`, 'Un changement net, dans le comportement comme dans le travail, est exigé dès le prochain trimestre.'];
+  else if (sC) E = S.comportement.severe ? [`Il va falloir absolument qu'${IL} adopte un meilleur comportement au prochain trimestre.`, `Nous attendons ${DELUI} un changement d'attitude immédiat.`, 'Un changement d\'attitude immédiat est exigé.']
+    : [`Nous attendons ${DELUI} une attitude plus posée dès le prochain trimestre.`, 'Ce comportement doit changer dès le prochain trimestre.', 'Un net changement d\'attitude est attendu au prochain trimestre.'];
+  else if (sT) E = (a.potentiel || (lvl !== null && lvl >= 2))
+    ? [`${Il} a les capacités pour réussir : nous attendons ${DELUI} qu'${IL} les exploite par un travail sérieux et régulier.`, 'Les capacités sont là, mais sans un travail personnel sérieux et régulier, les résultats ne progresseront pas.', `Il serait temps qu'${IL} se mette réellement au travail : ${IL} en a les moyens.`]
+    : [`Nous attendons ${DELUI} un réel sursaut au prochain trimestre : il faut se mettre au travail dès maintenant.`, 'Un sursaut est indispensable : le travail personnel doit devenir sérieux et régulier.', `Il va falloir réagir au prochain trimestre en se mettant réellement au travail.`];
+  else if (mixed) E = [`Nous attendons ${DELUI} qu'${IL} généralise ses efforts à l'ensemble des disciplines.`, `Nous attendons ${DELUI} un investissement homogène dans toutes les disciplines.`, `Il faudra étendre cet investissement à l'ensemble des disciplines pour progresser.`];
+  else if (lvl !== null && lvl <= 1) E = [`Ses efforts seront récompensés s'${IL} persévère.`, 'Il ne faut pas se décourager : avec de la persévérance, les progrès viendront.', `${Il} doit s'efforcer de comprendre ce qui ne va pas et ne pas se décourager.`];
+  else if (keep.length === 1 && keep[0].k === 'participation') E = ['Nous comptons sur ' + LUI + ' !', 'Il faut poursuivre ainsi en osant davantage.', 'Les progrès suivront.'];
+  else if (bad) E = [`Nous comptons sur ${LUI} pour y remédier au prochain trimestre.`, `Nous attendons ${DELUI} des efforts en ce sens au prochain trimestre.`, 'Ces points doivent être corrigés au prochain trimestre.'];
+  else if (lvl !== null && lvl >= 3) E = ['Il faut poursuivre ainsi.', `Nous comptons sur ${LUI} pour poursuivre dans cette voie !`, 'C\'est un bon trimestre : il faut continuer ainsi.'];
+  else E = ['Un travail plus régulier permettra de consolider les résultats.', 'Il faut poursuivre les efforts pour consolider les acquis.', `Avec un peu plus de régularité, ${IL} peut progresser.`];
+  if (opts.trimestre === 'T3') E = E.map(e => /poursuiv|continu/.test(e) ? e.replace(/[.!]$/, '') + '. Bonne continuation !' : e);
+  if (opts.troisieme && sT && opts.trimestre !== 'T3') E = E.map(e => e + ' Le brevet et l\'orientation se préparent dès maintenant.');
+  add(choose('end-' + (D || (sC ? 'c' : sT ? 't' : 'x')), E.map((t, i) => ({ id: i, t })), 9));
+  if (opts.mentionMaj && D) out.push({ t: MENTION[D], prio: 10 });
+
+  /* ---- longueur ---- */
+  let parts = out.slice();
+  const len = () => parts.map(p => p.t).join(' ').length;
+  while (len() > opts.maxCar) {
+    const cut = parts.filter(p => p.prio < 9).sort((x, y) => x.prio - y.prio)[0];
+    if (!cut) break;
+    parts = parts.filter(p => p !== cut);
+  }
+  let txt = parts.map(p => p.t).join(' ').replace(/\s+/g, ' ');
+  if (P && !txt.includes(P)) txt = txt.replace(new RegExp('(^|[.!:] )' + Il + ' '), `$1${P} `);
   txt = txt.replace(/ ([!?:;])/g, ' $1').trim();
+  write.lastPicks = picks;
   return txt;
+}
+
+/* plusieurs propositions différentes pour un élève */
+function alternatives(st, a, prop, opts, seed, n = 3) {
+  const res = [], avoid = new Set();
+  const o = { ...opts, _usage: new Map() };
+  for (let i = 0; i < n * 3 && res.length < n; i++) {
+    const t = write(st, a, prop, o, seed + 101 * (i + 1), avoid);
+    (write.lastPicks || []).forEach(id => avoid.add(id));
+    if (!res.includes(t)) res.push(t);
+  }
+  return res;
 }
 
 /* ---------- Bilan de classe ---------- */
@@ -685,9 +840,9 @@ function classSummary(students, analyses, opts) {
   return out.join(' ');
 }
 
-const DEFAULTS = { mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: false, court: false, trimestre: 'T1' };
+const DEFAULTS = { conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: false, court: false, trimestre: 'T1' };
 
-return { THEMES, normKeep, analyseText, analyseStudent, propose, write, classSummary, DEFAULTS };
+return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -866,10 +1021,12 @@ function trimFromPeriode(p) {
 /* ---------------- État ---------------- */
 let D = null; // { classe, periode, opts, students:[{...st, genre, prenom, text, auto, edited, seed, distinction, courrierTravail, courrierComportement, prevMoy}], classText, classEdited }
 const A = new Map(); // analyses
+let USAGE = new Map(); // formulations déjà employées dans la classe (variété)
+const OPT = () => ({ ...D.opts, _usage: USAGE });
 function meanOf(st) { const v = st.matieres.map(m => m.moyenneEleve).filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
 
 function computeAll(keepEdited = true) {
-  A.clear();
+  A.clear(); USAGE = new Map();
   D.opts.troisieme = /^\s*3/.test(D.classe || '');
   D.students.forEach(st => {
     if (!isNum(st.moyenne)) st.moyenne = meanOf(st);
@@ -879,7 +1036,7 @@ function computeAll(keepEdited = true) {
     const p = ENG.propose(a, D.opts);
     st.proposition = p;
     if (!st.distinctionFixe) st.distinction = p.distinction;
-    st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, D.opts, st.seed || 0);
+    st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, OPT(), st.seed || 0);
     if (!st.edited || !keepEdited) { st.text = st.auto; st.edited = false; }
   });
   const auto = ENG.classSummary(D.students, D.students.map(s => A.get(s.id)), D.opts);
@@ -1010,10 +1167,12 @@ function studentCard(st) {
   <div class="row">
     <span class="count ${st.text.length > D.opts.maxCar ? 'over' : ''}">${st.text.length} caractères${st.edited ? ' · <b>modifiée à la main</b>' : ''}</span>
     <span class="spacer"></span>
+    <button class="btn" data-a="alts" title="Voir plusieurs rédactions possibles">☰ Autres propositions</button>
     <button class="btn" data-a="autre" title="Proposer une autre formulation">↻ Autre formulation</button>
     ${st.edited ? '<button class="btn" data-a="reset" title="Revenir à la proposition automatique">Rétablir la proposition</button>' : ''}
     <button class="btn primary" data-a="copy">Copier</button>
   </div>
+  <div class="alts hidden"></div>
   <details><summary>Appréciations des professeurs (${a.nA}/${a.nSubj})</summary>
     <table class="appr"><thead><tr><th>Matière</th><th class="num">Élève</th><th class="num">Classe</th><th>Appréciation <span class="legend"><mark class="pos">positif</mark> <mark class="need">à améliorer</mark> <mark class="neg">négatif</mark></span></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="small muted">Absences : ${a.heures ?? '?'} h manquées · ${a.absNR} demi-journée(s) non régularisée(s) · ${a.retards} retard(s).</p>
@@ -1029,7 +1188,7 @@ function render() {
   $('#titleClasse').textContent = [D.classe, D.periode].filter(Boolean).join(' — ') || 'Classe';
   $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; $('#optE').value = o.seuilE;
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
-  $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
+  $('#optConseils').checked = o.conseils; $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
   $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
   $('#classText').value = D.classText || '';
@@ -1108,6 +1267,19 @@ function bind() {
     if (b.dataset.a === 'copy') copy(st.text);
     else if (b.dataset.a === 'autre') { if (st.edited && !confirm('Cette appréciation a été modifiée à la main. La remplacer par une autre formulation ?')) return; st.seed = (st.seed || 0) + 1; st.edited = false; regenOne(st, true); }
     else if (b.dataset.a === 'reset') { st.edited = false; regenOne(st, true); }
+    else if (b.dataset.a === 'alts') {
+      const box = b.closest('.student').querySelector('.alts');
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      const a = A.get(st.id);
+      const list = ENG.alternatives(st, { ...a, genre: st.genre }, { distinction: st.distinction }, D.opts, (st.seed || 0) + 7, 3);
+      box.innerHTML = list.map((t, i) => `<div class="alt"><p>${esc(t)}</p><button class="btn" data-a="use" data-i="${i}">Utiliser</button></div>`).join('');
+      box._list = list; box.classList.remove('hidden');
+    }
+    else if (b.dataset.a === 'use') {
+      const box = b.closest('.alts'); const t = box._list[+b.dataset.i];
+      if (st.edited && !confirm('Remplacer votre texte modifié à la main ?')) return;
+      st.text = t; st.edited = t !== st.auto; refreshCard(st.id); save();
+    }
   });
   $('#classText').addEventListener('input', e => { D.classText = e.target.value; D.classEdited = D.classText !== D.classAuto; $('#classEdited').textContent = D.classEdited ? 'modifiée à la main' : ''; save(); });
   $('#classReset').addEventListener('click', () => { D.classEdited = false; D.classText = D.classAuto; $('#classText').value = D.classText; $('#classEdited').textContent = ''; save(); });
@@ -1115,7 +1287,7 @@ function bind() {
   $('#search').addEventListener('input', render);
   const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number] };
   Object.entries(optMap).forEach(([id, [k, cv]]) => $('#' + id).addEventListener('change', e => { D.opts[k] = cv(e.target.value); regenAll(); }));
-  [['optPrenom', 'prenom'], ['optMat', 'matieres'], ['optCourt', 'court'], ['optMention', 'mentionMaj']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
+  [['optPrenom', 'prenom'], ['optMat', 'matieres'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
   $('#regenAll').addEventListener('click', () => {
     const n = D.students.filter(s => s.edited).length;
     const all = n ? confirm(`${n} appréciation(s) ont été modifiées à la main.\nOK : tout régénérer (vos modifications seront perdues)\nAnnuler : régénérer seulement les autres`) : false;
@@ -1133,7 +1305,7 @@ function bind() {
 function regenAll() { computeAll(true); render(); save(); }
 function regenOne(st, refresh) {
   const a = A.get(st.id);
-  st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, D.opts, st.seed || 0);
+  st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, OPT(), st.seed || 0);
   if (!st.edited) st.text = st.auto;
   if (refresh) refreshCard(st.id);
   else { const ta = $('#c_' + st.id + ' textarea'); if (ta && !st.edited) { ta.value = st.text; autoGrow(ta); } }
