@@ -566,7 +566,14 @@ function write(st, a, prop, opts, seed, avoid) {
   const sevComp = S.comportement.severe || (S.comportement.isNeg && S.comportement.strong);
   const seriousAny = S.travail.isNeg || sevComp;
   const mixed = !seriousAny && onlyPos.length >= 2 && onlyBad.length >= 2 && lvl !== null && lvl <= 3;
-  const posK = POSK.filter(k => S[k].isPos && !(k === 'effort' && S.travail.isPos)).slice(0, 3);
+  // pas d'éloge qui contredise un reproche : un élève signalé pour son comportement n'est pas « sérieux » ni « agréable »,
+  // un élève qui ne travaille pas n'est pas loué pour ses efforts
+  const compBad = S.comportement.isNeg || S.comportement.isNeed;
+  const banned = new Set();
+  if (compBad) ['comportement', 'attention', 'travail', 'effort'].forEach(k => banned.add(k));
+  if (S.attention.isNeg) ['attention', 'travail'].forEach(k => banned.add(k));
+  if (S.travail.isNeg || S.effort.isNeg) ['travail', 'effort', 'methode', 'attention'].forEach(k => banned.add(k));
+  const posK = POSK.filter(k => S[k].isPos && !banned.has(k) && !(k === 'effort' && S.travail.isPos)).slice(0, 3);
 
   /* ---- 1. Bilan des résultats ---- */
   const OPEN = {
@@ -593,11 +600,11 @@ function write(st, a, prop, opts, seed, avoid) {
   if (mixed) {
     // phrase « dans certaines disciplines… alors que dans d'autres… »
     const badK = POSK.filter(k => S[k].subjectsBad.length).sort((x, y) => S[y].bad - S[x].bad).slice(0, 3);
-    const pk = posK.length ? posK : POSK.filter(k => S[k].pos).slice(0, 2);
+    const pk = posK.length ? posK : POSK.filter(k => S[k].pos && !banned.has(k)).slice(0, 2);
     const wPos = opts.matieres ? ` (${enMat(onlyPos)})` : '', wBad = opts.matieres ? ` (${enMat(onlyBad)})` : '';
     const cands = [];
     MIXOPEN.forEach((o, oi) => [0, 1, 2].forEach(v => {
-      const pn = pk.map(k => pickVar(posNounV[k], v + oi)), bn = badK.map(k => pickVar(badNounV[k], v));
+      const pn = pk.length ? pk.map(k => pickVar(posNounV[k], v + oi)) : [pickVar(['de réelles qualités', 'de réelles capacités', 'un travail de qualité'], v + oi)], bn = badK.map(k => pickVar(badNounV[k], v));
       const s = [
         `dans certaines disciplines${wPos}, on souligne ${joinFr(pn)}, alors que dans d'autres${wBad}, ${joinFr(bn)} ${vb(bn, 'nuit', 'nuisent')} à ses apprentissages.`,
         `${IL} sait s'investir dans certaines disciplines${wPos}, où l'on apprécie ${joinFr(pn)}, mais ailleurs${wBad}, ${joinFr(bn)} ${vb(bn, 'freine', 'freinent')} sa progression.`,
@@ -629,7 +636,7 @@ function write(st, a, prop, opts, seed, avoid) {
   if (!mixed && lvl !== null && lvl <= 1 && !lazy) {
     const su = nameOr();
     const c = [`${su} rencontre de grandes difficultés dans de nombreuses disciplines.`, 'Les difficultés restent importantes dans de nombreuses disciplines.'];
-    if (S.travail.isPos || S.effort.isPos) c.push(`${su} rencontre des difficultés importantes, malgré une réelle volonté de bien faire.`);
+    if ((S.travail.isPos || S.effort.isPos) && !compBad) c.push(`${su} rencontre des difficultés importantes, malgré une réelle volonté de bien faire.`);
     add(choose('diff', c.map((t, i) => ({ id: i, t })), 7));
   }
 
