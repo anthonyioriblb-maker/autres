@@ -124,6 +124,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label><span>Version courte</span><input type="checkbox" id="optCourt"></label>
           <label><span>Mention en majuscules à la fin</span><input type="checkbox" id="optMention"></label>
           <label><span>Ajouter un conseil concret</span><input type="checkbox" id="optConseils"></label>
+          <label><span>Contraste entre matières (qualités / reproches)</span><input type="checkbox" id="optContraste"></label>
         </div>
         <p class="small muted">Les distinctions proposées tiennent aussi compte des appréciations : pas de félicitations ni de compliments si un manque de travail ou un problème de comportement est signalé dans plusieurs matières.</p>
       </details>
@@ -510,7 +511,7 @@ function write(st, a, prop, opts, seed, avoid) {
     cands.forEach((c, i) => {
       const id = slot + ':' + (c.id || i);
       const rep = stems(c.t).filter(([s]) => used.includes(s)).reduce((x, [, w]) => x + w, 0);
-      const sc = rep * 10 + (usage.get(id) || 0) * 3 + (avoid.has(id) ? 60 : 0) + (hash(seed + '|' + sid + '|' + id) % 1000) / 400;
+      const sc = rep * 10 + (c.bias || 0) + (usage.get(id) || 0) * 3 + (avoid.has(id) ? 60 : 0) + (hash(seed + '|' + sid + '|' + id) % 1000) / 400;
       if (sc < bs) { bs = sc; best = { ...c, id }; }
     });
     usage.set(best.id, (usage.get(best.id) || 0) + 1);
@@ -685,6 +686,45 @@ function write(st, a, prop, opts, seed, avoid) {
   const leadPos = (hasPos || (lvl !== null && lvl >= 3)) && !mixed;
   const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
 
+  function contrastCands(kind) {
+    if (!opts.contraste) return [];
+    const badSet = new Set(S[kind === 'travail' ? 'travail' : 'comportement'].subjectsBad);
+    const NOUNS = {
+      travail: [['son sérieux', 'm'], ['son investissement', 'm'], ['son application', 'f']],
+      comportement: [['son attitude positive', 'f']],
+      attention: [['son attention en classe', 'f']],
+      effort: [['ses efforts', 'mp']],
+      methode: [['sa rigueur', 'f']],
+      participation: [['sa participation active', 'f']],
+    };
+    const order = kind === 'travail' ? ['participation', 'comportement', 'attention'] : ['travail', 'participation', 'effort', 'comportement', 'attention', 'methode'];
+    const otherBad = kind === 'travail' ? (compBad ? ['comportement', 'attention'] : []) : (S.travail.isNeg || S.effort.isNeg ? ['travail', 'effort', 'methode'] : []);
+    const k = order.find(k2 => a.T[k2].pos.filter(sj => !badSet.has(sj)).length >= 2 && !otherBad.includes(k2) && !(kind === 'travail' && (k2 === 'travail' || k2 === 'effort')));
+    if (!k) return [];
+    const subj = a.T[k].pos.filter(sj => !badSet.has(sj));
+    const wherePos = opts.matieres ? enMat(subj).replace(/^notamment /, '') : subj.length >= 2 ? 'dans certaines disciplines' : 'dans une discipline';
+    const nb = S[kind === 'travail' ? 'travail' : 'comportement'].subjectsBad.length;
+    const whereBad = opts.matieres ? enMat([...badSet]).replace(/^notamment /, '') : (nA && nb / nA >= 0.4 ? 'dans de nombreuses autres' : 'dans d\'autres');
+    const ag = (gn, m, f, mp) => gn === 'mp' ? mp : gn === 'f' ? f : m;
+    let BN, BV, BG;   // groupe nominal du reproche, sa suite, son genre
+    if (kind === 'travail') { BN = 'son manque de travail personnel'; BG = 'm'; BV = lvl !== null && lvl <= 1 ? 'explique en grande partie ses résultats insuffisants' : 'fragilise ses résultats'; }
+    else ({
+      bavardage: () => { BN = S.comportement.strong ? 'ses bavardages incessants' : 'ses bavardages récurrents'; BG = 'mp'; BV = 'nuisent à son travail comme à celui de la classe et doivent cesser'; },
+      agitation: () => { BN = 'son agitation'; BG = 'f'; BV = 'nuit à son travail comme à celui de la classe et doit cesser'; },
+      parole: () => { BN = 'sa prise de parole inadaptée'; BG = 'f'; BV = 'gêne le travail de la classe et doit être mieux maîtrisée'; },
+      insolence: () => { BN = 'son attitude insolente et irrespectueuse'; BG = 'f'; BV = 'n\'est pas acceptable'; },
+      grave: () => { BN = 'son comportement'; BG = 'm'; BV = 'n\'est pas acceptable'; },
+      autre: () => { BN = 'son comportement'; BG = 'm'; BV = 'doit changer'; },
+    })[compType]();
+    const sig = ag(BG, 'signalé', 'signalée', 'signalés');
+    const out = [];
+    NOUNS[k].forEach(([pn, pg], v) => {
+      const app = ag(pg, 'apprécié', 'appréciée', 'appréciés'), est = pg === 'mp' ? 'sont' : 'est', sou = ag(pg, 'souligné', 'soulignée', 'soulignés');
+      out.push({ id: 'ct' + v + 'a', t: `Si ${pn} ${est} ${app} ${wherePos}, ${BN}, ${sig} ${whereBad}, ${BV}.` });
+      out.push({ id: 'ct' + v + 'b', t: `${cap(pn)} ${est} ${sou} ${wherePos}, mais ${whereBad.replace(/^dans de nombreuses autres$/, 'dans de nombreuses autres disciplines').replace(/^dans d'autres$/, 'dans d\'autres disciplines')}, ${BN} ${BV}.` });
+    });
+    return out;
+  }
   serious.forEach((x, i) => {
     const lead = i === 0 ? (leadPos ? ['Cependant, ', 'Toutefois, ', 'Néanmoins, '] : ['']) : ['Par ailleurs, ', 'De plus, '];
     let base = [];
@@ -709,11 +749,14 @@ function write(st, a, prop, opts, seed, avoid) {
       })[compType].map((t, j) => ({ id: j, t }));
     }
     const cands = [];
+    /* contraste entre disciplines : qualités relevées dans certaines matières, reproche dans d'autres */
+    const contrast = i === 0 ? contrastCands(x.k) : [];
     lead.forEach((l, li) => base.forEach(b => {
       let t = b.t;
       if (!named && P && t.startsWith(IL + ' ')) t = P + t.slice(IL.length);
-      cands.push({ id: li + '|' + b.id, t: cap(l ? l + t : t) + '.' });
+      cands.push({ id: li + '|' + b.id, t: cap(l ? l + t : t) + '.', bias: contrast.length ? 6 : 0 });
     }));
+    contrast.forEach(c => cands.push(c));
     const r = add(choose('ser-' + x.k, cands, 9));
     if (r && P && r.t.includes(P)) named = true;
   });
@@ -847,7 +890,7 @@ function classSummary(students, analyses, opts) {
   return out.join(' ');
 }
 
-const DEFAULTS = { conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: false, court: false, trimestre: 'T1' };
+const DEFAULTS = { contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: false, court: false, trimestre: 'T1' };
 
 return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS };
 })();
@@ -1195,7 +1238,7 @@ function render() {
   $('#titleClasse').textContent = [D.classe, D.periode].filter(Boolean).join(' — ') || 'Classe';
   $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; $('#optE').value = o.seuilE;
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
-  $('#optConseils').checked = o.conseils; $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
+  $('#optConseils').checked = o.conseils; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
   $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
   $('#classText').value = D.classText || '';
@@ -1294,7 +1337,7 @@ function bind() {
   $('#search').addEventListener('input', render);
   const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number] };
   Object.entries(optMap).forEach(([id, [k, cv]]) => $('#' + id).addEventListener('change', e => { D.opts[k] = cv(e.target.value); regenAll(); }));
-  [['optPrenom', 'prenom'], ['optMat', 'matieres'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
+  [['optPrenom', 'prenom'], ['optMat', 'matieres'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
   $('#regenAll').addEventListener('click', () => {
     const n = D.students.filter(s => s.edited).length;
     const all = n ? confirm(`${n} appréciation(s) ont été modifiées à la main.\nOK : tout régénérer (vos modifications seront perdues)\nAnnuler : régénérer seulement les autres`) : false;
