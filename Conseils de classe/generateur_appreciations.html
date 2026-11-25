@@ -95,7 +95,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
     <ol class="howto small muted">
       <li>Exportez les bulletins de la classe <b>après</b> la saisie des appréciations par les collègues.</li>
       <li>L'outil lit chaque matière (moyenne, moyenne de classe, appréciation), les absences et les retards.</li>
-      <li>Il repère dans les appréciations des collègues ce qui revient : travail, comportement, participation, attention, organisation, efforts, absences. Il en tire une appréciation générale, une distinction et les courriers à proposer.</li>
+      <li>Il repère dans les appréciations des collègues ce qui revient : travail, comportement, participation, attention, organisation, efforts, absences. Il en tire une appréciation générale et une distinction à proposer. Le manque de travail et les problèmes de comportement y sont signalés avec fermeté.</li>
       <li>Tout est modifiable. Le travail est gardé dans ce navigateur, et vous pouvez l'enregistrer dans un fichier.</li>
     </ol>
   </section>
@@ -533,14 +533,18 @@ function write(st, a, prop, opts, seed) {
   if (S.comportement.isNeg || S.comportement.isNeed) {
     const sb = S.comportement.sub;
     let t;
-    if (S.comportement.severe) t = pick([`l'attitude en classe n'est pas acceptable${where('comportement')}`, `le comportement n'est pas acceptable${where('comportement')}`], sd, 'c0');
+    if (S.comportement.severe) t = pick([`le comportement en classe n'est pas acceptable${where('comportement')} et a été signalé par plusieurs professeurs`, `l'attitude en classe n'est pas acceptable${where('comportement')}`], sd, 'c0');
+    else if (S.comportement.isNeg && S.comportement.strong && sb.agitation && sb.agitation >= sb.bavardage) t = pick([`${IL} se montre trop souvent ${g('dissipé', 'dissipée')}${many('comportement')}${where('comportement')}, ce qui nuit à son travail comme à celui de la classe`, `l'agitation est signalée${many('comportement')}${where('comportement')} : elle nuit à son travail comme à celui de la classe`], sd, 'c3');
+    else if (S.comportement.isNeg && S.comportement.strong && sb.bavardage) t = pick([`les bavardages sont signalés${many('comportement')}${where('comportement')} : ils nuisent à son travail comme à celui de la classe et doivent cesser`, `les bavardages incessants${where('comportement')} nuisent à son travail comme à celui de la classe : ils doivent cesser`], sd, 'c4');
     else if (sb.parole && sb.parole >= (sb.bavardage - sb.parole) && sb.parole >= sb.agitation) t = `${IL} doit faire attention à sa prise de parole${where('comportement')}`;
     else if (sb.bavardage >= sb.agitation && sb.bavardage) t = pick([`les bavardages sont trop nombreux${many('comportement')}${where('comportement')}`, `${IL} doit limiter ses bavardages${where('comportement')}`], sd, 'c1');
     else if (sb.agitation) t = pick([`${IL} se montre trop souvent ${g('dissipé', 'dissipée')}${where('comportement')}`, `l'agitation en classe nuit à son travail${where('comportement')}`], sd, 'c2');
     else t = `le comportement en classe doit s'améliorer${where('comportement')}`;
-    issues.push({ k: 'comportement', t, w: S.comportement.isNeg ? 3 : 2 });
+    issues.push({ k: 'comportement', t, w: S.comportement.isNeg ? 3 : 2, serious: S.comportement.severe || (S.comportement.isNeg && S.comportement.strong) });
   }
-  if (S.travail.isNeg) issues.push({ k: 'travail', w: 3, t: S.travail.strong ? pick([`un manque de travail est signalé dans de nombreuses matières${where('travail')}`, `le travail fourni est nettement insuffisant${where('travail')}`], sd, 't1') : pick([`le travail personnel est insuffisant${where('travail')}`, `le travail fourni reste insuffisant${where('travail')}`], sd, 't2') });
+  if (S.travail.isNeg) issues.push({ k: 'travail', w: 3.2, serious: true, t: S.travail.strong
+    ? pick([`un manque de travail est signalé dans de nombreuses matières${where('travail')}${lvl !== null && lvl <= 2 ? ' : c\'est la principale cause des résultats insuffisants' : ''}`, `le travail fourni est nettement insuffisant dans de nombreuses matières${where('travail')}${lvl !== null && lvl <= 2 ? ', ce qui explique en grande partie les résultats' : ''}`], sd, 't1')
+    : pick([`le travail personnel est insuffisant dans plusieurs matières${where('travail')}`, `un manque de travail est relevé dans plusieurs matières${where('travail')}`], sd, 't2') });
   else if (S.travail.isNeed) issues.push({ k: 'travail', w: 2, t: pick([`${IL} doit fournir un travail plus régulier${where('travail')}`, `le travail personnel doit être plus régulier${where('travail')}`], sd, 't3') });
   if (S.effort.isNeg && !S.travail.isNeg) issues.push({ k: 'effort', w: 2, t: pick([`${IL} doit fournir davantage d'efforts`, `un relâchement est constaté${where('effort')}`], sd, 'e1') });
   if (S.attention.isNeg) issues.push({ k: 'attention', w: 2, t: pick([`la concentration reste trop fragile${many('attention')}`, `${IL} manque d'attention en classe${where('attention')}`], sd, 'at1') });
@@ -553,7 +557,17 @@ function write(st, a, prop, opts, seed) {
   issues.sort((x, y) => y.w - x.w);
   const maxIssues = opts.court ? 2 : 3;
   const keep = issues.slice(0, maxIssues);
-  if (keep.length) {
+  const serious = keep.filter(x => x.serious);
+  if (serious.length) {
+    const hasPos = !!posSentence || (lvl !== null && lvl >= 3);
+    serious.forEach((x, i) => {
+      let t = x.t;
+      if (!named && P) { t = t.replace(new RegExp('^' + IL + ' '), P + ' '); if (t.startsWith(P)) named = true; }
+      parts.push(cap((i === 0 && hasPos ? 'Cependant, ' : '') + t) + '.');
+    });
+    const others = keep.filter(x => !x.serious).map(x => x.t);
+    if (others.length) parts.push(cap((serious.length ? 'De plus, ' : '') + joinFr(others)) + '.');
+  } else if (keep.length) {
     const hasPos = !!posSentence || (lvl !== null && lvl >= 3);
     const conn = hasPos ? pick(['Cependant, ', 'Toutefois, ', 'Attention cependant : '], sd, 'conn') : '';
     // phrase 1 : deux points au plus ; un troisième dans une phrase à part
@@ -575,7 +589,13 @@ function write(st, a, prop, opts, seed) {
   if (D === 'felicitations') end = pick(['Félicitations !', withP(`Félicitations, qu'${IL} continue ainsi !`, 'Félicitations, il faut continuer ainsi !'), 'Félicitations, continuez ainsi !'], sd, 'end');
   else if (D === 'compliments') end = bad.length ? pick(['Compliments.', 'Compliments, en tenant compte de ces remarques.'], sd, 'end') : pick(['Compliments.', 'Compliments, il faut poursuivre ainsi.', 'Compliments, continuez ainsi.'], sd, 'end');
   else if (D === 'encouragements') end = pick(['Encouragements.', 'Encouragements, les efforts doivent se poursuivre.', 'Encouragements, il faut persévérer.'], sd, 'end');
-  else if (bad.includes('comportement') && (S.comportement.severe || (S.comportement.strong && S.comportement.sub.agitation))) end = pick(['Un changement d\'attitude est indispensable.', 'Un comportement plus adapté est attendu dès le prochain trimestre.'], sd, 'end');
+  else if (serious.some(x => x.k === 'comportement') && serious.some(x => x.k === 'travail')) end = pick(['Un changement radical d\'attitude et un véritable travail personnel sont exigés dès le prochain trimestre.', 'Le conseil attend un changement net, dans le comportement comme dans le travail, dès le prochain trimestre.'], sd, 'end');
+  else if (serious.some(x => x.k === 'comportement')) end = S.comportement.severe
+    ? pick(['Un changement d\'attitude immédiat est exigé.', 'Le conseil exige un changement d\'attitude immédiat.'], sd, 'end')
+    : pick(['Ce comportement doit changer dès le prochain trimestre.', 'Le conseil attend un net changement d\'attitude dès le prochain trimestre.'], sd, 'end');
+  else if (serious.some(x => x.k === 'travail')) end = (a.potentiel || (lvl !== null && lvl >= 2))
+    ? pick([`${Il} a les capacités pour réussir, mais rien ne progressera sans un travail sérieux et régulier.`, 'Les capacités sont là, mais sans un travail personnel sérieux et régulier, les résultats ne progresseront pas.'], sd, 'end')
+    : pick(['Un réel sursaut est indispensable : il faut se mettre au travail dès maintenant.', 'Le conseil attend un sursaut immédiat : le travail personnel doit devenir sérieux et régulier.'], sd, 'end');
   else if (bad.includes('comportement') && lvl !== null && lvl >= 3 && bad.length === 1) end = pick(['Une attitude plus posée en classe lui permettra de progresser encore.', 'Plus de retenue en classe est attendue.'], sd, 'end');
   else if (bad.includes('comportement') && !bad.includes('travail')) end = pick(['Une attitude plus posée en classe est attendue pour progresser.', 'Un comportement plus adapté en classe est attendu.'], sd, 'end');
   else if (bad.includes('travail') || bad.includes('effort')) end = a.potentiel || (lvl !== null && lvl >= 2)
@@ -585,6 +605,7 @@ function write(st, a, prop, opts, seed) {
   else if (bad.includes('participation') && bad.length === 1) end = 'S\'investir davantage à l\'oral lui permettrait de progresser encore.';
   else if (lvl !== null && lvl >= 3 && !bad.length) end = pick(['Il faut poursuivre ainsi.', 'Continuez ainsi !', 'C\'est un bon trimestre, il faut poursuivre dans cette voie.'], sd, 'end');
   else if (lvl === 2) end = pick(['Un travail plus régulier permettra de consolider les résultats.', 'Il faut poursuivre les efforts pour consolider les acquis.'], sd, 'end');
+  if (opts.troisieme && serious.some(x => x.k === 'travail') && opts.trimestre !== 'T3') end += ' Le brevet et l\'orientation se préparent dès maintenant.';
   if (opts.trimestre === 'T3' && end && /continu|poursuiv/.test(end)) end = end.replace(/[.!]$/, '') + '. Bonne continuation !';
   if (end) parts.push(end);
 
@@ -813,6 +834,7 @@ function meanOf(st) { const v = st.matieres.map(m => m.moyenneEleve).filter(isNu
 
 function computeAll(keepEdited = true) {
   A.clear();
+  D.opts.troisieme = /^\s*3/.test(D.classe || '');
   D.students.forEach(st => {
     if (!isNum(st.moyenne)) st.moyenne = meanOf(st);
     const a = ENG.analyseStudent({ ...st, prev: isNum(st.prevMoy) ? { moyenne: st.prevMoy } : null, genre: st.genreFixe ? st.genre : '' }, D.opts);
@@ -821,7 +843,6 @@ function computeAll(keepEdited = true) {
     const p = ENG.propose(a, D.opts);
     st.proposition = p;
     if (!st.distinctionFixe) st.distinction = p.distinction;
-    if (!st.courrierFixe) { st.courrierTravail = p.courrierTravail; st.courrierComportement = p.courrierComportement; }
     st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, D.opts, st.seed || 0);
     if (!st.edited || !keepEdited) { st.text = st.auto; st.edited = false; }
   });
@@ -947,8 +968,6 @@ function studentCard(st) {
       <select data-f="genre"><option value="m" ${st.genre === 'm' ? 'selected' : ''}>il</option><option value="f" ${st.genre === 'f' ? 'selected' : ''}>elle</option></select>${gUnsure ? ' <span class="warn">à vérifier</span>' : ''}
     </label>
     <label>Distinction <select data-f="distinction">${Object.entries(DIST).map(([k, v]) => `<option value="${k}" ${st.distinction === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${st.distinction !== st.proposition.distinction ? ` <span class="muted small">(proposé : ${DIST[st.proposition.distinction]})</span>` : ''}</label>
-    <label><input type="checkbox" data-f="courrierTravail" ${st.courrierTravail ? 'checked' : ''}> Courrier travail</label>
-    <label><input type="checkbox" data-f="courrierComportement" ${st.courrierComportement ? 'checked' : ''}> Courrier comportement</label>
   </div>
   <div class="chips">${chips(a)}</div>
   <textarea data-f="text" rows="4" spellcheck="true">${esc(st.text)}</textarea>
@@ -976,7 +995,7 @@ function render() {
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
   $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
-  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => s.courrierTravail).length}</b> courrier(s) travail</div><div><b>${D.students.filter(s => s.courrierComportement).length}</b> courrier(s) comportement</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
+  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
   $('#classText').value = D.classText || '';
   $('#classEdited').textContent = D.classEdited ? 'modifiée à la main' : '';
   const q = normN($('#search').value);
@@ -1005,14 +1024,14 @@ const base = () => ('appreciations_' + (D.classe || 'classe') + '_' + (D.opts.tr
 function exportTxt() {
   let o = `Appréciations générales — ${D.classe} — ${D.periode}\n\n`;
   o += `BILAN DE LA CLASSE\n${D.classText}\n\n`;
-  D.students.forEach(s => { o += `${s.name}${s.distinction ? ' — ' + DIST[s.distinction].toUpperCase() : ''}${s.courrierTravail ? ' — courrier travail' : ''}${s.courrierComportement ? ' — courrier comportement' : ''}\n${s.text}\n\n`; });
+  D.students.forEach(s => { o += `${s.name}${s.distinction ? ' — ' + DIST[s.distinction].toUpperCase() : ''}\n${s.text}\n\n`; });
   download(base() + '.txt', o, 'text/plain;charset=utf-8');
 }
 function exportCsv() {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const lines = [['Élève', 'Moyenne', 'Distinction', 'Courrier travail', 'Courrier comportement', 'Appréciation'].map(q).join(';')];
-  D.students.forEach(s => { const a = A.get(s.id); lines.push([s.name, isNum(a.moy) ? a.moy.toFixed(2).replace('.', ',') : '', DIST[s.distinction] === '—' ? '' : DIST[s.distinction], s.courrierTravail ? 'oui' : '', s.courrierComportement ? 'oui' : '', s.text].map(q).join(';')); });
-  lines.push(['Bilan de la classe', '', '', '', '', D.classText].map(q).join(';'));
+  const lines = [['Élève', 'Moyenne', 'Distinction', 'Appréciation'].map(q).join(';')];
+  D.students.forEach(s => { const a = A.get(s.id); lines.push([s.name, isNum(a.moy) ? a.moy.toFixed(2).replace('.', ',') : '', DIST[s.distinction] === '—' ? '' : DIST[s.distinction], s.text].map(q).join(';')); });
+  lines.push(['Bilan de la classe', '', '', D.classText].map(q).join(';'));
   download(base() + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
 function exportWork() { download(base() + '_travail.json', JSON.stringify({ app: 'generateur-appreciations', version: 1, savedAt: new Date().toISOString(), D }, null, 1), 'application/json'); toast('Travail enregistré'); }
@@ -1046,7 +1065,6 @@ function bind() {
     const f = e.target.dataset.f;
     if (f === 'genre') { st.genre = e.target.value; st.genreFixe = true; regenOne(st, true); }
     else if (f === 'distinction') { st.distinction = e.target.value; st.distinctionFixe = true; regenOne(st, true); }
-    else if (f === 'courrierTravail' || f === 'courrierComportement') { st[f] = e.target.checked; st.courrierFixe = true; save(); renderSummaryOnly(); }
   });
   $('#list').addEventListener('click', e => {
     const b = e.target.closest('button[data-a]'); if (!b) return;
@@ -1066,7 +1084,7 @@ function bind() {
     const n = D.students.filter(s => s.edited).length;
     const all = n ? confirm(`${n} appréciation(s) ont été modifiées à la main.\nOK : tout régénérer (vos modifications seront perdues)\nAnnuler : régénérer seulement les autres`) : false;
     D.students.forEach(s => { if (all) s.edited = false; });
-    D.students.forEach(s => { s.distinctionFixe = false; s.courrierFixe = false; });
+    D.students.forEach(s => { s.distinctionFixe = false; });
     computeAll(true); render(); save(); toast('Propositions recalculées');
   });
   $('#copyAll').addEventListener('click', () => copy(D.students.map(s => `${s.name}\n${s.text}`).join('\n\n') + `\n\nBilan de la classe\n${D.classText}`));
@@ -1087,7 +1105,7 @@ function regenOne(st, refresh) {
 }
 function renderSummaryOnly() {
   const cnt = k => D.students.filter(s => s.distinction === k).length;
-  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => s.courrierTravail).length}</b> courrier(s) travail</div><div><b>${D.students.filter(s => s.courrierComportement).length}</b> courrier(s) comportement</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
+  $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
 }
 
 /* ---------------- Démarrage ---------------- */
