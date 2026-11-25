@@ -120,7 +120,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label>Signaler les retards dès <input type="number" id="optR" min="0"></label>
           <label>Longueur conseillée (caractères) <input type="number" id="optMax" min="100" step="10"></label>
           <label><span>Utiliser le prénom</span><input type="checkbox" id="optPrenom"></label>
-          <label><span>Citer les matières</span><input type="checkbox" id="optMat"></label>
+          <label>Citer les matières <select id="optMat"><option value="jamais">jamais</option><option value="parfois">de temps en temps</option><option value="toujours">toujours (2 au plus)</option></select></label>
           <label><span>Version courte</span><input type="checkbox" id="optCourt"></label>
           <label><span>Mention en majuscules à la fin</span><input type="checkbox" id="optMention"></label>
           <label><span>Ajouter un conseil concret</span><input type="checkbox" id="optConseils"></label>
@@ -498,8 +498,17 @@ function write(st, a, prop, opts, seed, avoid) {
   const withP = (x, y) => P ? x : y;
   const vb = (list, s, p) => (list.length > 1 || /^(ses|les|des) /.test(list[0] || '')) ? p : s;
   const cov = n => !nA ? '' : n / nA >= 0.7 ? 'dans quasiment toutes les disciplines' : n / nA >= 0.4 ? 'dans de nombreuses disciplines' : n >= 2 ? 'dans plusieurs disciplines' : '';
-  const nomMat = s => s.replace(/^./, c => c.toLowerCase()).replace(/^(svt|eps|emc)/i, x => x.toUpperCase());
-  const enMat = list => { const u = [...new Set(list)].slice(0, 3).map(s => 'en ' + nomMat(s)); return u.length ? 'notamment ' + joinFr(u) : ''; };
+  const nomMat = s => { const l = s.toLowerCase().replace(/\s*lv\s*\d\b/g, '').trim(); return /^(svt|eps|emc)$/.test(l) ? l.toUpperCase() : l; };
+  const enMat = list => { const u = [...new Set(list)].slice(0, 2).map(s => 'en ' + nomMat(s)); return u.length ? 'notamment ' + joinFr(u) : ''; };
+  // citer les matières : « parfois » = une seule fois par appréciation, et seulement quand 1 ou 2 matières sont en cause
+  let cited = 0;
+  const mode = opts.matieres === true ? 'toujours' : (opts.matieres || 'parfois');
+  const cite = list => {
+    const u = [...new Set(list || [])];
+    if (!u.length || mode === 'jamais') return false;
+    if (mode === 'toujours' || (!cited && u.length <= 2 && hash(sid + '|cite|' + seed) % 2 === 0)) { cited++; return true; }
+    return false;
+  };
 
   const chosen = [];   // textes déjà retenus
   const picks = [];    // identifiants retenus
@@ -602,7 +611,7 @@ function write(st, a, prop, opts, seed, avoid) {
     // phrase « dans certaines disciplines… alors que dans d'autres… »
     const badK = POSK.filter(k => S[k].subjectsBad.length).sort((x, y) => S[y].bad - S[x].bad).slice(0, 3);
     const pk = posK.length ? posK : POSK.filter(k => S[k].pos && !banned.has(k)).slice(0, 2);
-    const wPos = opts.matieres ? ` (${enMat(onlyPos)})` : '', wBad = opts.matieres ? ` (${enMat(onlyBad)})` : '';
+    const wPos = cite(onlyPos) ? ` (${enMat(onlyPos)})` : '', wBad = cite(onlyBad) ? ` (${enMat(onlyBad)})` : '';
     const cands = [];
     MIXOPEN.forEach((o, oi) => [0, 1, 2].forEach(v => {
       const pn = pk.length ? pk.map(k => pickVar(posNounV[k], v + oi)) : [pickVar(['de réelles qualités', 'de réelles capacités', 'un travail de qualité'], v + oi)], bn = badK.map(k => pickVar(badNounV[k], v));
@@ -627,7 +636,7 @@ function write(st, a, prop, opts, seed, avoid) {
       : d <= -0.7 ? ['Les résultats sont en léger recul par rapport au trimestre précédent.', 'La moyenne est en baisse par rapport au trimestre précédent.'] : [];
     add(choose('evo', c.map((t, i) => ({ id: (d > 0 ? 'p' : 'm') + i, t })), 6));
   }
-  if (!mixed && a.hetero && lvl >= 3) add(choose('het', (opts.matieres && a.below10.length
+  if (!mixed && a.hetero && lvl >= 3) add(choose('het', (a.below10.length && cite(a.below10.map(m => m.nom || m.matiere))
     ? [`Les résultats restent toutefois plus fragiles ${enMat(a.below10.map(m => m.nom || m.matiere)).replace(/^notamment /, '')}.`]
     : ['Les résultats restent toutefois hétérogènes.', 'Certaines disciplines restent toutefois plus fragiles.', 'Les résultats sont cependant inégaux selon les disciplines.']).map((t, i) => ({ id: i, t })), 4));
   if (!mixed && lvl !== null && lvl <= 2 && a.strong.length >= 2 && !opts.court) {
@@ -702,9 +711,9 @@ function write(st, a, prop, opts, seed, avoid) {
     const k = order.find(k2 => a.T[k2].pos.filter(sj => !badSet.has(sj)).length >= 2 && !otherBad.includes(k2) && !(kind === 'travail' && (k2 === 'travail' || k2 === 'effort')));
     if (!k) return [];
     const subj = a.T[k].pos.filter(sj => !badSet.has(sj));
-    const wherePos = opts.matieres ? enMat(subj).replace(/^notamment /, '') : subj.length >= 2 ? 'dans certaines disciplines' : 'dans une discipline';
+    const wherePos = cite(subj) ? enMat(subj).replace(/^notamment /, '') : subj.length >= 2 ? 'dans certaines disciplines' : 'dans une discipline';
     const nb = S[kind === 'travail' ? 'travail' : 'comportement'].subjectsBad.length;
-    const whereBad = opts.matieres ? enMat([...badSet]).replace(/^notamment /, '') : (nA && nb / nA >= 0.4 ? 'dans de nombreuses autres' : 'dans d\'autres');
+    const whereBad = cite([...badSet]) ? enMat([...badSet]).replace(/^notamment /, '') : (nA && nb / nA >= 0.4 ? 'dans de nombreuses autres' : 'dans d\'autres');
     const ag = (gn, m, f, mp) => gn === 'mp' ? mp : gn === 'f' ? f : m;
     let BN, BV, BG;   // groupe nominal du reproche, sa suite, son genre
     if (kind === 'travail') { BN = 'son manque de travail personnel'; BG = 'm'; BV = lvl !== null && lvl <= 1 ? 'explique en grande partie ses résultats insuffisants' : 'fragilise ses résultats'; }
@@ -730,7 +739,7 @@ function write(st, a, prop, opts, seed, avoid) {
     let base = [];
     if (x.k === 'travail') {
       const c = cov(S.travail.subjectsBad.length);
-      const w = opts.matieres ? ` (${enMat(S.travail.subjectsBad)})` : '';
+      const w = cite(S.travail.subjectsBad) ? ` (${enMat(S.travail.subjectsBad)})` : '';
       const suf = lvl !== null && lvl <= 1 ? [' : c\'est la principale cause de ses résultats insuffisants', ' et explique en grande partie ses résultats'] : lvl === 2 ? [' et fragilise ses résultats', ' et l\'empêche de consolider ses résultats'] : [''];
       const core = c === 'dans quasiment toutes les disciplines'
         ? [`son manque de travail personnel est souligné dans quasiment toutes les disciplines${w}`, `son manque d'investissement est déploré par l'ensemble de ses professeurs${w}`, `le manque de travail est relevé dans quasiment toutes les disciplines${w}`]
@@ -738,7 +747,7 @@ function write(st, a, prop, opts, seed, avoid) {
       core.forEach((cr, ci) => suf.forEach((sf, si) => base.push({ id: ci + '-' + si, t: cr + sf })));
     } else {
       const c = cov(S.comportement.subjectsBad.length) || 'par plusieurs professeurs';
-      const w = opts.matieres ? ` (${enMat(S.comportement.subjectsBad)})` : '';
+      const w = cite(S.comportement.subjectsBad) ? ` (${enMat(S.comportement.subjectsBad)})` : '';
       base = ({
         insolence: [`son attitude insolente et irrespectueuse en classe${w} n'est pas acceptable`, `son manque de respect envers les adultes${w} n'est pas acceptable`, `son comportement irrespectueux, signalé ${c}${w}, n'est pas acceptable`],
         grave: [`son comportement en classe${w} n'est pas acceptable`, `son attitude en classe, signalée ${c}${w}, n'est pas acceptable`],
@@ -890,7 +899,7 @@ function classSummary(students, analyses, opts) {
   return out.join(' ');
 }
 
-const DEFAULTS = { contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: false, court: false, trimestre: 'T1' };
+const DEFAULTS = { contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: 'parfois', court: false, trimestre: 'T1' };
 
 return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS };
 })();
@@ -1238,7 +1247,7 @@ function render() {
   $('#titleClasse').textContent = [D.classe, D.periode].filter(Boolean).join(' — ') || 'Classe';
   $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; $('#optE').value = o.seuilE;
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
-  $('#optConseils').checked = o.conseils; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').checked = o.matieres; $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
+  $('#optConseils').checked = o.conseils; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').value = o.matieres === true ? 'toujours' : (o.matieres || 'parfois'); $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
   $('#summary').innerHTML = `<div><b>${D.students.length}</b> élèves</div><div><b>${cnt('felicitations')}</b> félicitations</div><div><b>${cnt('compliments')}</b> compliments</div><div><b>${cnt('encouragements')}</b> encouragements</div><div><b>${D.students.filter(s => { const x = A.get(s.id); return x && (x.S.travail.isNeg || x.S.comportement.isNeg); }).length}</b> élève(s) avec manque de travail ou comportement signalé</div><div><b>${D.students.filter(s => !s.genreFixe && !A.get(s.id).genreSur).length}</b> genre(s) à vérifier</div>`;
   $('#classText').value = D.classText || '';
@@ -1335,9 +1344,9 @@ function bind() {
   $('#classReset').addEventListener('click', () => { D.classEdited = false; D.classText = D.classAuto; $('#classText').value = D.classText; $('#classEdited').textContent = ''; save(); });
   $('#classCopy').addEventListener('click', () => copy(D.classText));
   $('#search').addEventListener('input', render);
-  const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number] };
+  const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number], optMat: ['matieres', v => v] };
   Object.entries(optMap).forEach(([id, [k, cv]]) => $('#' + id).addEventListener('change', e => { D.opts[k] = cv(e.target.value); regenAll(); }));
-  [['optPrenom', 'prenom'], ['optMat', 'matieres'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
+  [['optPrenom', 'prenom'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
   $('#regenAll').addEventListener('click', () => {
     const n = D.students.filter(s => s.edited).length;
     const all = n ? confirm(`${n} appréciation(s) ont été modifiées à la main.\nOK : tout régénérer (vos modifications seront perdues)\nAnnuler : régénérer seulement les autres`) : false;
