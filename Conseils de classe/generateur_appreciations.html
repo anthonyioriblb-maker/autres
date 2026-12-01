@@ -65,13 +65,29 @@ table.appr th,table.appr td{border-bottom:1px solid var(--line);padding:5px 6px;
 table.appr td.num,table.appr th.num{text-align:right;white-space:nowrap}
 mark{border-radius:3px;padding:0 2px}
 mark.pos{background:#cdeedd} mark.neg{background:#f6c9c5} mark.need{background:#fbe2b0}
+.apprtxt mark{cursor:context-menu} .apprtxt mark.manual{outline:2px dashed currentColor;outline-offset:0;color:inherit} .apprtxt mark.manual.pos{outline-color:var(--ok)} .apprtxt mark.manual.neg{outline-color:var(--low)} .apprtxt mark.manual.need{outline-color:var(--mid)}
+#markMenu{position:fixed;z-index:50;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.15);padding:10px;display:flex;flex-direction:column;gap:8px;font-size:.88rem;min-width:240px}
+#markMenu .mmw{font-weight:600;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#markMenu .mmb{display:flex;gap:6px;flex-wrap:wrap} #markMenu button{border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer;background:#fff;font:inherit}
+#markMenu button.pos{background:#cdeedd} #markMenu button.need{background:#fbe2b0} #markMenu button.neg{background:#f6c9c5}
+#markMenu .mmlink{border:none;background:none;color:var(--brand);text-decoration:underline;padding:0;text-align:left}
 .legend{font-weight:normal;font-size:.8rem;margin-left:8px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);background:#1c2733;color:#fff;padding:9px 16px;border-radius:6px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .search{padding:6px 10px;border:1px solid var(--line);border-radius:6px;min-width:220px}
 .sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
 ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
+#printRem{display:none}
+#printRem h1{font-size:15pt;margin:0 0 4px} #printRem .sub{color:#555;font-size:9pt;margin:0 0 10px}
+#printRem .el{break-inside:avoid;margin:0 0 12px;border-top:1px solid #999;padding-top:6px}
+#printRem h2{font-size:12pt;margin:0 0 4px} #printRem h2 span{font-weight:normal;font-size:10pt;color:#444}
+#printRem table{width:100%;border-collapse:collapse;font-size:9pt} #printRem td{border-bottom:1px solid #ddd;padding:2px 4px;vertical-align:top}
+#printRem td.m{width:22%;font-weight:600} #printRem td.n{width:8%;text-align:right;white-space:nowrap}
+#printRem mark{-webkit-print-color-adjust:exact;print-color-adjust:exact} #printRem mark.manual{outline:1.5px solid #555}
+#printRem .abs{font-size:8.5pt;color:#444;margin-top:3px}
 @media print{
+  body.print-rem > *:not(#printRem){display:none!important}
+  body.print-rem #printRem{display:block}
   body{background:#fff} .wrap{max-width:none;padding:0}
   .noprint,.controls,.row,details,.chips,.top .badge,.sticky{display:none!important}
   .card{border:none;padding:6px 0;margin:0;break-inside:avoid}
@@ -115,7 +131,6 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label>Trimestre <select id="optTrim"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label>
           <label>Félicitations à partir de <input type="number" id="optF" step="0.5" min="0" max="20"></label>
           <label>Compliments à partir de <input type="number" id="optC" step="0.5" min="0" max="20"></label>
-          <label>Encouragements à partir de <input type="number" id="optE" step="0.5" min="0" max="20"></label>
           <label>Signaler les absences dès (heures) <input type="number" id="optH" min="0"></label>
           <label>… ou dès (½ j. non régularisées) <input type="number" id="optNR" min="0"></label>
           <label>Signaler les retards dès <input type="number" id="optR" min="0"></label>
@@ -128,7 +143,7 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
           <label><span>Ajouter un conseil concret</span><input type="checkbox" id="optConseils"></label>
           <label><span>Contraste entre matières (qualités / reproches)</span><input type="checkbox" id="optContraste"></label>
         </div>
-        <p class="small muted">Les distinctions proposées tiennent aussi compte des appréciations : pas de félicitations ni de compliments si un manque de travail ou un problème de comportement est signalé dans plusieurs matières.</p>
+        <p class="small muted">Distinctions proposées : félicitations à partir du seuil, sans bémol ; compliments pour un très bon bulletin dont des bémols empêchent les félicitations ; encouragements selon les efforts et l'ensemble du bulletin, quelle que soit la moyenne. Aucune distinction si un manque de travail ou un problème de comportement est signalé.</p>
       </details>
     </div>
 
@@ -147,6 +162,11 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
         <button class="btn" id="exportTxt">Texte (.txt)</button>
         <button class="btn" id="exportCsv">Tableur (.csv)</button>
         <button class="btn" id="printBtn">Imprimer</button>
+        <button class="btn" id="bilanDist" title="Liste des élèves par distinction proposée (copiée et enregistrée en .txt)">Bilan des distinctions</button>
+        <button class="btn" id="apprPdf" title="Toutes les appréciations générales sur une liste compacte, à imprimer ou enregistrer en PDF">Appréciations (PDF)</button>
+        <button class="btn" id="remPdf" title="PDF des appréciations des professeurs, avec seulement le prénom des élèves">Remarques des professeurs (PDF)</button>
+        <button class="btn" id="importCorr" title="Réinjecter un fichier de corrections (.json) : surlignage, appréciations, distinctions">Importer des corrections</button>
+        <input type="file" id="fileCorr" accept=".json,application/json" hidden>
         <button class="btn primary" id="exportWork" title="Enregistre le travail dans un fichier pour le reprendre plus tard">Enregistrer le travail</button>
         <button class="btn danger" id="clearAll" title="Efface les données gardées dans ce navigateur">Effacer les données</button>
       </div>
@@ -155,6 +175,8 @@ ol.howto{margin:8px 0 0;padding-left:20px} ol.howto li{margin:3px 0}
   </section>
 </div>
 <div id="toast" role="status"></div>
+<div id="markMenu" class="hidden noprint"></div>
+<div id="printRem"></div>
 <datalist id="voeuxList"><option value="2nde générale et technologique"><option value="2nde professionnelle"><option value="2nde professionnelle (famille de métiers : )"><option value="1re année de CAP"><option value="Apprentissage"><option value="2nde générale et technologique (section européenne)"></datalist>
 <script type="text/plain" id="pdfWorkerSrc">/**
  * @licstart The following is the entire license notice for the
@@ -247,9 +269,12 @@ const THEMES = {
       'lecons? (?:non|pas|jamais) (?:apprises?|sues?|revues?)', 'devoirs? (?:non|pas|jamais) faits?', 'travail non (?:fait|rendu)s?',
       'ne fournit (?:pas|aucun)', 'ne fait (?:pas|rien)', 'desinvesti(?:e)?', 'demotive(?:e)?', 'se contente du minimum',
       'peu (?:investi|investie|implique|impliquee|motive|motivee|serieux|serieuse|travailleur|travailleuse)', 'insuffisance de travail',
-      'nonchalan(?:t|te|ce)', 'desinteret', 'ne s\'investit (?:pas|guere|plus)', 'manque d\'investissement'
+      'nonchalan(?:t|te|ce)', 'desinteret', 'ne s\'investit (?:pas|guere|plus)', 'manque d\'investissement',
+      'absence (?:totale )?de travail(?: personnel)?', '(?:n\'est )?pas assez reguli(?:er|ere|ers|eres|erement)', 'neglige (?:\\S+ ){0,3}(?:travaux|travail|devoirs|lecons|ecrits)', 'loin de fournir (?:le |les |un )?(?:travail|efforts?)(?: personnel)?(?: suffisants?| necessaires?)?', 'n\'exploite pas (?:suffisamment |assez )?son potentiel'
     ],
-    need: ['(?:doit|devra|devrait|faut|il faudra) (?:\\S+ ){0,2}travailler', 'travail (?:personnel )?(?:a fournir|plus regulier|a intensifier|a approfondir)', 'travailler (?:davantage|plus|regulierement)', 'apprendre (?:ses|les|sa) (?:lecons?|cours)'],
+    need: ['(?:doit|devra|devrait|faut|il faudra) (?:\\S+ ){0,2}travailler', 'travail (?:personnel )?(?:a fournir|plus regulier|a intensifier|a approfondir)', 'travailler (?:davantage|plus|regulierement)', 'apprendre (?:ses|les|sa) (?:lecons?|cours)',
+      's\'investir (?:encore )?(?:davantage|plus)', 's\'impliquer (?:encore )?(?:davantage|plus)', '(?:doit|devra|faut) (?!continuer)(?:\\S+ ){0,2}s\'investir', 'manque (?:\\S+ ){0,2}de regularite', 'gagner en (?:regularite|constance)', 'capacites (?:non|pas|mal) exploitees',
+      'travail personnel (?:\\S+ ){0,2}(?:irregulier|manque)', 'fournir un travail (?:personnel )?plus (?:consequent|regulier|approfondi)'],
   },
   participation: {
     label: 'Participation',
@@ -257,13 +282,13 @@ const THEMES = {
       'particip(?:e|ation|ations) (?:active|activement|reguliere|regulierement|pertinente|constructive|volontiers|beaucoup|bien|souvent)',
       'participe', 'participation', 'dynamique', 'intervient (?:souvent|volontiers|a bon escient)', 'interventions? pertinentes?', 'moteur', 'enthousiaste', 'curieu(?:x|se)', 'curiosite'
     ],
-    neg: ['passi(?:f|ve|vite)', 'trop discret(?:e|ement)?', 'effac(?:e|ee)', 'ne participe (?:pas|jamais|guere|plus|que tres peu)', 'participation (?:insuffisante|rare|timide|trop rare|inexistante|faible)', 'n\'intervient (?:pas|jamais)', 'reste en retrait', 'timide', 'trop reserve(?:e)?', 'discret(?:e)?'],
-    need: ['particip(?:er|ation) (?:davantage|plus|a l\'oral)', 'oral (?:a travailler|a developper|a renforcer)', 'participer davantage', 'prendre (?:davantage |plus )?la parole', 'oser (?:participer|prendre la parole|s\'exprimer)', 's\'investir (?:davantage |plus )?a l\'oral'],
+    neg: ['passi(?:f|ve|vite)', 'trop discret(?:e|ement)?', 'effac(?:e|ee)', 'ne participe (?:pas|jamais|guere|plus|que tres peu)', 'participation (?:insuffisante|rare|timide|trop rare|inexistante|faible)', 'n\'intervient (?:pas|jamais)', 'reste en retrait', 'timide', 'trop reserve(?:e)?', 'absence de participation', 'ne t\'entend(?:-on)? jamais', 'on ne (?:l|t)\'entend jamais'],
+    need: ['discret(?:e)?', '(?:se|te) faire oublier', 'gagnerait (?:beaucoup )?a participer', '(?:encourage|invite) a participer', 'participer en classe', 'particip(?:er|ation) (?:davantage|plus|a l\'oral)', 'oral (?:a travailler|a developper|a renforcer)', 'participer davantage', 'prendre (?:davantage |plus )?la parole', 'oser (?:participer|prendre la parole|s\'exprimer)', 's\'investir (?:davantage |plus )?a l\'oral'],
   },
   comportement: {
     label: 'Comportement',
     pos: ['agreable', 'calme', 'respectueu(?:x|se)', 'poli(?:e)?', 'comportement (?:correct|exemplaire|adapte|irreprochable|positif|agreable)', 'attitude (?:positive|exemplaire|serieuse|correcte|irreprochable|constructive)', 'sympathique', 'souriant(?:e)?', 'bon etat d\'esprit'],
-    neg: ['bavard(?:e|es|s|age|ages)?', 'dissip(?:e|ee|ation|es|ees)', 'agit(?:e|ee|ation)', 'perturb(?:e|ateur|atrice|ateurs|e le cours|ant)', 'insolen(?:t|te|ce)', 'impoli(?:e|tesse)?', 'irrespectu(?:eux|euse)', 'manque de respect', 'comportement (?:inadapte|inacceptable|a revoir|perturbateur|problematique|irrespectueux|genant|insupportable|limite)', 'attitude (?:inadaptee|nonchalante|desinvolte|a revoir|negative|inacceptable|insolente|provocatrice|limite)', 'bruyant(?:e)?', 'coupe la parole', 'prise de parole (?:intempestive|a gerer|inadaptee|a canaliser|a controler|excessive)', 'puerile?', 'provocat(?:ion|eur|rice)', 'exclu(?:e|s|sion)? de cours', 'sanctions?', 'punitions?', 'excite(?:e)?', 'turbulent(?:e)?', 'se fait remarquer', 'insupportable'],
+    neg: ['penibles?', 'agacant(?:e|s|es)?', 'derangeant(?:e|s|es)?', 'impertinen(?:t|te|ce)', 'insupportables?', 'bavard(?:e|es|s|er|age|ages)?', 'attitude (?:parfois |souvent |un peu |assez )?(?:desinvolte|nonchalante)', 'dissip(?:e|ee|ation|es|ees)', 'agit(?:e|ee|ation)', 'perturb(?:e|ateur|atrice|ateurs|e le cours|ant)', 'insolen(?:t|te|ce)', 'impoli(?:e|tesse)?', 'irrespectu(?:eux|euse)', 'manque de respect', 'comportement (?:inadapte|inacceptable|a revoir|perturbateur|problematique|irrespectueux|genant|insupportable|limite)', 'attitude (?:inadaptee|nonchalante|desinvolte|a revoir|negative|inacceptable|insolente|provocatrice|limite)', 'bruyant(?:e)?', 'coupe la parole', 'prise de parole (?:intempestive|a gerer|inadaptee|a canaliser|a controler|excessive)', 'puerile?', 'provocat(?:ion|eur|rice)', 'exclu(?:e|s|sion)? de cours', 'sanctions?', 'punitions?', 'excite(?:e)?', 'turbulent(?:e)?', 'se fait remarquer', 'insupportable'],
     need: ['(?:canaliser|maitriser|controler|gerer) (?:son|sa|ses) (?:bavardages?|comportement|attitude|agitation|prise de parole)', 'attention (?:a|au) (?:son|sa|ses) (?:comportement|attitude|bavardages?|prise de parole)', 'doit (?:se calmer|rester calme|etre plus calme|modifier son comportement|changer d\'attitude)'],
     sub: {
       bavardage: /bavard|coupe la parole|bruyant|prise de parole/,
@@ -275,8 +300,8 @@ const THEMES = {
   attention: {
     label: 'Attention',
     pos: ['attenti(?:f|ve)', 'concentre(?:e)?', 'a l\'ecoute', 'ecoute attentivement', 'bonne ecoute', 'bonne concentration'],
-    neg: ['inattenti(?:f|ve)', 'distrai(?:t|te)', 'manque (?:d\'attention|de concentration|d\'ecoute)', 'inattention', 'concentration (?:insuffisante|fragile|difficile|faible|labile)', 'dans la lune', 'se disperse', 'dispers(?:e|ee|ion)', 'reveur|reveuse', 'ailleurs', 'decroche'],
-    need: ['(?:etre|se montrer|rester) (?:plus )?(?:attentif|attentive|concentre|concentree)', '(?:plus|davantage) (?:d\'attention|de concentration|attentif|attentive|concentre|concentree)', 'se concentrer', 'gagner en concentration'],
+    neg: ['inattenti(?:f|ve)', 'distrai(?:t|te)', 'manque (?:souvent |parfois |beaucoup )?(?:d\'attention|de concentration|d\'ecoute)', 'inattention', 'concentration (?:insuffisante|fragile|difficile|faible|labile)', 'dans la lune', 'se disperse(?:r)?', 'dispers(?:e|ee|ion|ements?)', 'reveur|reveuse', '(?<!d\')ailleurs', 'decroche', 'deconcentr(?:e|ee|es|ees|ation|er)'],
+    need: ['attention (?:plus )?soutenue', '(?:etre|se montrer|rester) (?:plus )?(?:attentif|attentive|concentre|concentree)', '(?:plus|davantage) (?:d\'attention|de concentration|attentif|attentive|concentre|concentree)', 'se concentrer', 'gagner en concentration'],
   },
   methode: {
     label: 'Organisation',
@@ -287,14 +312,14 @@ const THEMES = {
   effort: {
     label: 'Efforts',
     pos: ['efforts?', 'perseverant(?:e)?', 'perseverance', 'courageu(?:x|se)', 's\'accroche', 'tenace', 'progres', 'progresse', 'en progression', 'ameliore', 'amelioration', 'encourageant(?:e|s|es)?'],
-    neg: ['(?:aucun|peu d\'|pas d\'|sans) efforts?', 'manque d\'efforts?', 'baisse les bras', 'abandonne', 'se relache', 'relachement', 'en baisse', 'baisse', 'regresse', 'decevant(?:e|s|es)?', 'recul'],
-    need: ['(?:doit|devra|faut) (?:\\S+ ){0,2}(?:poursuivre|fournir|faire) (?:ses |les |des |davantage d\')?efforts?', 'efforts? (?:a poursuivre|a fournir|doivent se poursuivre)'],
+    neg: ['(?:aucun|peu d\'|pas d\'|guere d\'|pas beaucoup d\'|pas assez d\'|sans) efforts?', 'manque d\'efforts?', 'baisse les bras', 'abandonn(?:e|er|ent)', 'delaiss(?:e|ee|er)', 'decouragee', '(?:est|semble|sembles|parait|se montre) (?:\\S+ ){0,3}decourage(?:e)?', 'se relache', 'relachement', 'relache(?:r)? ses efforts', 'en baisse', 'baisse', 'regresse', 'recul', 'efforts? (?:sont |restent |demeurent )?(?:trop peu reguliers?|sporadiques?|ponctuels?|irreguliers?)'],
+    need: ['(?:doit|devra|faut) (?:\\S+ ){0,2}(?:fournir|faire) (?:ses |les |des |davantage d\')?efforts?', 'efforts? a fournir'],
   },
   resultats: {
     label: 'Résultats',
     pos: ['(?:tres )?bons? resultats', 'excellent(?:s|e|es)?', 'tres bien', 'brillant(?:e)?', 'solides?', 'satisfaisant(?:e|s|es)?', 'bon niveau', 'tres bon niveau', 'maitrise', 'reussi(?:t|te)', 'tres bon trimestre', 'bon trimestre', 'felicitations', 'bravo'],
-    neg: ['resultats (?:faibles|insuffisants|fragiles|decevants|tres faibles|inquietants|en baisse|tres insuffisants|moyens)', 'difficultes?', 'lacunes?', 'fragile(?:s)?', 'insuffisant(?:e|s|es)?', 'tres faible', 'faible(?:s)?', 'ne maitrise pas', 'non acquis', 'en echec', 'echec'],
-    need: [],
+    neg: ['resultats (?:faibles|insuffisants|fragiles|decevants|tres faibles|inquietants|en baisse|tres insuffisants|moyens)', 'difficultes?', 'lacunes?', 'fragile(?:s)?', 'insuffisant(?:e|s|es)?', 'tres faible', 'faible(?:s)?', 'ne maitrise pas', 'non acquis', 'en echec', 'echec', 'decevant(?:e|s|es)?'],
+    need: ['(?:ensemble|trimestre|bilan|travail) (?:juste |assez |plutot )?(?:moyen|passable)', 'niveau (?:juste |assez )?moyen', 'resultats (?:sont )?(?:tres |assez )?moyens'],
   },
   absences: {
     label: 'Absences',
@@ -310,10 +335,27 @@ Object.values(THEMES).forEach(t => {
   t.posR = t.pos.map(rx); t.negR = t.neg.map(rx); t.needR = (t.need || []).map(rx);
 });
 
-const NEG_BEFORE = /(?:^|[^a-z])(ne|n'|pas|peu|aucun|aucune|jamais|guere|manque d[e']|sans|insuffisamment|plus assez)\s+(?:\S+\s+){0,2}$/;
+const NEG_BEFORE = /(?:^|[^a-z])(ne|n'|pas|peu|aucun|aucune|jamais|guere|manque d[e']|sans|insuffisamment|plus assez)\s+(?:\S+\s+){0,2}(?:[a-z]*')?$/;
 const NEG_AFTER = /^\s*(?:\S+\s+){0,1}(pas assez|insuffisant|insuffisante|insuffisants|insuffisantes|inexistant|inexistante|absent|absente|en baisse|trop rare|irregulier|irreguliere|a revoir)/;
-const NEED_BEFORE = /(?:^|[^a-z])(doit|doivent|devra|devrait|devront|faut|faudra|faudrait|gagnerait a|gagnerait|besoin d[e']|attention a|essayer d[e']|interet a|veiller a|apprendre a|attendu|attendue|plus|davantage|encore plus)\s+(?:\S+\s+){0,3}$/;
+const NEED_BEFORE = /(?:^|[^a-z])(doit|doivent|devra|devrait|devront|faut|faudra|faudrait|gagnerait a|gagnerait|besoin d[e']|attention a|essayer d[e']|interet a|veiller a|apprendre a|attendu|attendue|plus|davantage|encore plus)\s+(?:\S+\s+){0,3}(?:[a-z]*')?$/;
+// « continuer / poursuivre … » : encouragement à garder ce qui va bien, pas un point à améliorer
+const CONT_BEFORE = /(?:^|[^a-z])(continuer|continue|poursuivre|poursuis|poursuit|maintenir|garder|conserver|perseverer)\s+(?:\S+\s+){0,3}(?:[a-z]*')?$/;
 const NEED_AFTER = /^\s*(davantage|plus souvent|encore plus|a renforcer|a ameliorer|a travailler|a developper|a consolider|a confirmer|doit|doivent|est attendu|est attendue|sont attendus)/;
+
+/* expressions dont le sens n'est pas celui de leurs mots : traitées en premier */
+const OVERRIDES = [
+  [/ne (?:baisse|lache) (?:pas|jamais) les bras/g, 'effort', 'pos'],
+  [/(?:ne (?:devra|doit|faudra|faut) pas|ne pas|sans) relacher (?:ses|les|tes|son|sa) (?:efforts?|travail|attention|concentration)/g, 'effort', 'pos'],
+  [/n'en (?:reste|est) pas moins (?:tres |tout a fait )?(?:satisfaisant|bon|correct)e?s?/g, 'resultats', 'pos'],
+  [/manque (?:\S+ ){0,3}(?:de |d')(?:rigueur|precision)/g, 'methode', 'need'],
+  [/(?:retrouver|plus de constance et de|gagner en) (?:la )?rigueur/g, 'methode', 'need'],
+  [/un peu plus (?:de |d')(?:serieux|participation|concentration|attention|travail|investissement|rigueur)/g, null, 'need'],
+  [/(?:une )?(?:reelle |nette )?amelioration (?:est )?(?:attendue|exigee|necessaire)|j'attends une (?:reelle |nette )?amelioration/g, 'effort', 'need'],
+  [/(?:l')?investissement (?:\S+ ){0,3}doit (?:s'ameliorer|progresser|augmenter)/g, 'travail', 'need'],
+  [/redoubler d'(?:efforts|attention|vigilance)/g, null, 'need'],
+  [/ne pas se laisser (?:deconcentre|distraire|disperser)e?/g, 'attention', 'need'],
+];
+const OV_THEME = { efforts: 'effort', vigilance: 'attention', serieux: 'travail', participation: 'participation', concentration: 'attention', attention: 'attention', travail: 'travail', investissement: 'travail', rigueur: 'methode' };
 
 /* découpe en propositions (le sens d'une phrase change souvent après « mais ») */
 function clauses(n) {
@@ -327,10 +369,20 @@ function clauses(n) {
 
 /* Analyse d'une appréciation de matière → liste de repérages */
 function analyseText(text) {
-  const n = normKeep(text);
+  // « de plus en plus » = progrès, pas un conseil (remplacé à longueur égale)
+  const n = normKeep(text).replace(/de plus en plus/g, 'progressivement');
   const hits = [];
   const taken = [];
   const overlap = (a, b) => taken.some(([x, y]) => a < y && b > x);
+  OVERRIDES.forEach(([r, th, pol]) => {
+    r.lastIndex = 0; let m;
+    while ((m = r.exec(n))) {
+      const s0 = m.index, e0 = s0 + m[0].length;
+      if (overlap(s0, e0)) continue;
+      const theme = th || OV_THEME[(m[0].match(/(serieux|participation|concentration|attention|travail|investissement|rigueur|efforts|vigilance)$/) || [])[1]] || 'travail';
+      taken.push([s0, e0]); hits.push({ theme, pol, s: s0, e: e0, word: text.slice(s0, e0) });
+    }
+  });
   clauses(n).forEach(([ca, cb]) => {
     const c = n.slice(ca, cb);
     for (const [key, t] of Object.entries(THEMES)) {
@@ -344,6 +396,7 @@ function analyseText(text) {
           if (kind === 'pos') {
             const before = n.slice(Math.max(ca, s - 40), s), after = n.slice(e, Math.min(cb, e + 30));
             if (NEG_BEFORE.test(before) || NEG_AFTER.test(after)) pol = 'neg';
+            else if (CONT_BEFORE.test(before)) pol = 'pos';
             else if (NEED_BEFORE.test(before) || NEED_AFTER.test(after)) pol = 'need';
           }
           taken.push([s, e]);
@@ -372,7 +425,13 @@ const EMPTY_APPR = /^\s*(non renseigne|-|–|\.|néant|neant)?\s*$/i;
 function analyseStudent(st, opts) {
   const subj = (st.matieres || []).map(m => {
     const appr = EMPTY_APPR.test(normKeep(m.appreciation || '')) ? '' : (m.appreciation || '');
-    return { ...m, appreciation: appr, an: appr ? analyseText(appr) : { hits: [], potentiel: false, f: 0, m: 0 } };
+    const an = appr ? analyseText(appr) : { hits: [], potentiel: false, f: 0, m: 0 };
+    // corrections faites à la main sur le surlignage
+    (appr ? (m.corr || []) : []).forEach(c => {
+      an.hits = an.hits.filter(h => !(h.s < c.e && h.e > c.s));
+      if (c.pol !== 'none' && THEMES[c.theme]) an.hits.push({ theme: c.theme, pol: c.pol, s: c.s, e: c.e, word: appr.slice(c.s, c.e), manual: true });
+    });
+    return { ...m, appreciation: appr, an };
   });
   const withAppr = subj.filter(m => m.appreciation);
   const moy = isNum(st.moyenne) ? st.moyenne : mean(subj.map(m => m.moyenneEleve));
@@ -456,14 +515,15 @@ function propose(a, opts) {
   const badComp = S.comportement.isNeg;
   const lazy = badTravail || S.effort.isNeg;
   let distinction = '';
+  // problème sérieux : aucune distinction « de niveau »
+  const serious = badComp || lazy || S.attention.isNeg;
+  // bémols : très bon bulletin, mais pas de félicitations
+  const bemol = needTravail || S.participation.isNeg || S.attention.isNeed || S.methode.isNeg || S.comportement.isNeed || a.below10.length > 0;
   if (a.level !== null) {
-    if (a.moy >= opts.seuilF && !badComp && !lazy && !S.attention.isNeg) distinction = 'felicitations';
-    else if (a.moy >= opts.seuilC && !badComp && !badTravail) distinction = 'compliments';
-    else if (!badComp && !lazy && (a.moy >= opts.seuilE || (a.delta !== null && a.delta >= 1.5) || (S.travail.isPos || S.effort.isPos))) distinction = 'encouragements';
-  }
-  if (badComp && !S.comportement.severe && a.level !== null && !lazy) {
-    if (a.moy >= opts.seuilF) distinction = 'compliments';
-    else if (a.moy >= opts.seuilC) distinction = 'encouragements';
+    if (a.moy >= opts.seuilF && !serious && !bemol) distinction = 'felicitations';
+    else if (a.moy >= opts.seuilC && !serious) distinction = 'compliments';
+    // encouragements : les efforts et l'ensemble du bulletin, pas la moyenne
+    else if (!serious && (S.effort.isPos || S.travail.isPos || (a.delta !== null && a.delta >= 1.5))) distinction = 'encouragements';
   }
   const courrierTravail = badTravail && (a.level === null || a.level <= 2 || S.travail.strong);
   const courrierComportement = badComp && (S.comportement.severe || (S.comportement.strong && S.comportement.sub.agitation > 0));
@@ -517,7 +577,109 @@ const TRACK = [['professeur', 3], ['soulign', 3], ['reconna', 3], ['félicit', 3
   ['difficult', 1.5], ['preuve', 3], ['agréable', 2.5], ['actif', 2], ['active', 2], ['oral', 2], ['progresser', 1.5], ['pour lui', 1], ['indispensable', 2.5], ['préoccup', 3], ['alarm', 3], ['bilan', 2.5], ['compliment', 3], ['encourag', 3]];
 function stems(t) { const n = t.toLowerCase(); return TRACK.filter(([s]) => n.includes(s)); }
 
+/* ---------- Rédaction « style Anthony » (calquée sur ses appréciations T1 3B) ---------- */
+function writeA(st, a, prop, opts, seed, avoid) {
+  const fem = a.genre === 'f'; const g = (m, f) => fem ? f : m;
+  const IL = g('il', 'elle'), Il = g('Il', 'Elle'), LE = g('le', 'la');
+  const P = opts.prenom && st.prenom ? st.prenom : '';
+  const S = a.S, moy = a.moy, D = prop.distinction || '';
+  avoid = avoid || new Set(); const picks = [];
+  const sid = String(st.code || st.name || '');
+  const ch = (key, arr) => { let c = arr.filter(Boolean).map((t, i) => ({ t, id: 'A' + key + ':' + i })); if (!c.length) return ''; const ok = c.filter(x => !avoid.has(x.id)); if (ok.length) c = ok; const x = c[hash(seed + '|' + sid + '|' + key) % c.length]; picks.push(x.id); return x.t; };
+  const nm = s => { const l = String(s).toLowerCase().replace(/\s*lv\s*\d\b/g, '').trim(); return /^(svt|eps|emc|pix)$/.test(l) ? l.toUpperCase() : l; };
+  const en = m => 'en ' + nm(m.nom || m.matiere);
+  const brevet = opts.troisieme && opts.trimestre !== 'T3';
+  const MENTION = { felicitations: 'FÉLICITATIONS DU CONSEIL DE CLASSE', compliments: 'COMPLIMENTS DU CONSEIL DE CLASSE', encouragements: 'ENCOURAGEMENTS DU CONSEIL DE CLASSE' };
+  if (!isNum(moy)) { write.lastPicks = []; return `${P || 'Cet élève'} n'a pu être ${g('évalué', 'évaluée')} dans aucune discipline ce trimestre : aucun bilan ne peut être établi.`; }
+  const sT = S.travail.isNeg, nT = S.travail.isNeed, sC = S.comportement.isNeg, nC = S.comportement.isNeed;
+  const sA = S.attention.isNeg, nA = S.attention.isNeed, sP = S.participation.isNeg, nP = S.participation.isNeed, sE = S.effort.isNeg;
+  const serious = sT || sC || sE;
+  const notes = a.subj.filter(m => isNum(m.moyenneEleve) && !/^(pix|emc)$/i.test(m.nom || ''));
+  const core = notes.filter(m => !/arts|musique|musicale|eps|technologie/i.test(m.nom || m.matiere));
+  if (notes.length < 3 || a.subj.filter(m => !isNum(m.moyenneEleve)).length >= a.subj.length / 2) { write.lastPicks = []; return `${P || 'Cet élève'} n'a pu être ${g('évalué', 'évaluée')} que dans quelques disciplines ce trimestre : aucun bilan significatif ne peut être établi.`; }
+  const weak = core.filter(m => m.moyenneEleve < 8 || (isNum(m.moyenneClasse) && m.moyenneEleve <= m.moyenneClasse - 3)).sort((x, y) => x.moyenneEleve - y.moyenneEleve);
+  const veryWeak = weak.filter(m => m.moyenneEleve < 8);
+  const strong = notes.filter(m => m.moyenneEleve >= 15).sort((x, y) => y.moyenneEleve - x.moyenneEleve);
+  const out = [];
+
+  /* 1. ouverture */
+  let O;
+  if (D === 'encouragements') O = moy >= 13.5 ? 'Bon trimestre.' : moy >= 12.5 ? 'Trimestre satisfaisant.' : moy >= 11 ? 'Trimestre encourageant.' : 'Trimestre fragile mais encourageant.';
+  else if (moy >= 15.8 && !serious) O = 'Excellent trimestre.';
+  else if (moy >= 14.3 && !serious) O = 'Très bon trimestre.';
+  else if (moy >= 13 && !serious) O = 'Bon trimestre.';
+  else if (moy >= 12) O = serious ? (moy >= 13.5 ? 'Trimestre satisfaisant, mais en deçà de ses capacités.' : moy < 12.5 ? 'Trimestre fragile.' : (a.potentiel && sT) ? 'Trimestre correct mais décevant au regard de ses capacités.' : 'Trimestre correct mais perfectible.') : (nT || weak.length ? 'Trimestre correct mais perfectible.' : 'Trimestre satisfaisant.');
+  else if (moy >= 10) O = serious ? (veryWeak.length >= 2 ? 'Trimestre insuffisant.' : moy >= 11.3 ? ch('o10', ['Trimestre trop juste.', 'Trimestre en demi-teinte.']) : 'Trimestre fragile.') : 'Trimestre fragile.';
+  else O = serious ? (moy < 9.5 ? 'Trimestre très insuffisant.' : 'Trimestre insuffisant.') : 'Trimestre fragile.';
+  out.push(O);
+
+  /* 2. portrait (uniquement des qualités que rien ne contredit) */
+  const adj = [];
+  if (S.travail.pos >= 2 && !sT) adj.push(g('sérieux', 'sérieuse'));
+  if (S.effort.isPos && !sE) adj.push('volontaire');
+  if (S.travail.pos >= 2 && !sT && !nT && moy >= 13) adj.push(g('investi', 'investie'));
+  if (S.comportement.pos >= 2 && !sC && !nC) adj.push('agréable');
+  if (S.attention.isPos && !sA && !nA) adj.push(g('attentif', 'attentive'));
+  const partPos = S.participation.isPos && !sP && !nP;
+  let portrait = '';
+  const sujet = P || Il;
+  if (adj.length) portrait = `${sujet} est ${g('un élève', 'une élève')} ${joinFr(adj.slice(0, 3))}${(nT || sT) && adj[0].startsWith('sérieu') ? ' en classe' : ''}${partPos ? ', qui participe activement' : ''}`;
+  else if (partPos) portrait = `${sujet} participe activement en classe`;
+  else if (strong.length >= 2 && serious) portrait = `${sujet} réussit ${joinFr(strong.slice(0, 2).map(en))}`;
+  else if (a.potentiel) portrait = `${sujet} a de réelles capacités`;
+  if (portrait && !serious && !weak.length && moy >= 13 && D !== 'encouragements') portrait += ch('fr', [', et ses efforts portent leurs fruits', ', et son travail porte ses fruits']);
+  else if (portrait && serious && strong.length && adj.length) portrait += `, et ${IL} réussit ${en(strong[0])}`;
+  if (portrait) out.push(portrait + '.');
+
+  /* 3. bémols */
+  const cl = [];
+  if (sT) cl.push(S.travail.strong ? 'le travail personnel est très insuffisant' + (sC ? '' : ', voire inexistant') : 'le travail personnel est insuffisant');
+  else if (nT && !D) cl.push('le travail personnel manque encore de régularité et d\'approfondissement');
+  if (sC) {
+    const w = a.T.comportement.words.neg.join(' ');
+    if (S.comportement.severe) cl.push('son attitude en classe n\'est pas acceptable');
+    else if (/bavard/.test(w)) cl.push(S.comportement.strong ? 'des bavardages sont signalés dans de nombreuses disciplines' : 'des bavardages sont signalés à plusieurs reprises');
+    else cl.push(`son attitude dissipée est signalée dans plusieurs disciplines`);
+  } else if (nC && D !== 'felicitations') cl.push('quelques bavardages sont signalés');
+  if (sA && !sC) cl.push(`le manque de concentration ${LE} pénalise`);
+  if (cl.length) { const t = cl.length === 2 && / et /.test(cl[0]) ? cl[0] + ', et ' + cl[1] : joinFr(cl); out.push(portrait ? ch('c', ['Cependant, ', 'En revanche, ']) + t + '.' : cap(t) + '.'); }
+  if ((sP || nP) && !D) out.push(`Sa grande discrétion ${LE} pénalise : ${IL} doit oser participer${veryWeak.length ? ' et demander de l\'aide' : ''}.`);
+
+  /* 4. matières en difficulté (sauf distinctions) */
+  if (!D && veryWeak.length) {
+    const ma = veryWeak.find(m => /math/i.test(m.nom || m.matiere));
+    const others = veryWeak.filter(m => m !== ma).slice(0, ma ? 1 : 2);
+    if (ma && !others.length) out.push(ma.moyenneEleve < 5 ? 'Les mathématiques sont particulièrement inquiétantes.' : 'Les mathématiques sont très fragiles.');
+    else out.push(`Les résultats sont très faibles ${joinFr(others.concat(ma ? [ma] : []).map(en))}.`);
+  } else if (!D && weak.find(m => /math/i.test(m.nom || m.matiere))) out.push('Les mathématiques sont à consolider.');
+
+  /* 5. conclusion */
+  const B = P ? `Bravo, ${P} !` : 'Bravo !';
+  if (D === 'felicitations') out.push(((sP || nP) ? `${Il} doit maintenant sortir de sa réserve et participer davantage à l'oral. ` : '') + B);
+  else if (D === 'compliments') {
+    const needs = [];
+    if (nT || sT) needs.push('gagner en régularité dans son travail personnel');
+    if (sP || nP) needs.push('participer davantage à l\'oral');
+    if ((sA || nA) && needs.length < 2) needs.push(`se montrer plus ${g('attentif', 'attentive')} en classe`);
+    const w0 = weak[0] || core.filter(m => m.moyenneEleve < 10).sort((x, y) => x.moyenneEleve - y.moyenneEleve)[0];
+    out.push((needs.length ? `Pour exploiter pleinement son potentiel, ${IL} doit encore ${joinFr(needs)}${w0 ? ', en particulier ' + en(w0) : ''}. ` : '') + B);
+  } else if (D === 'encouragements') {
+    const diff = weak.length >= 2 ? 'Les résultats restent encore fragiles dans plusieurs disciplines, mais ses efforts commencent à porter leurs fruits. ' : '';
+    const pre = diff + ((sP || nP) ? `${Il} doit maintenant oser solliciter ses professeurs et participer davantage. ` : nT ? `${Il} doit maintenant approfondir son travail personnel. ` : '');
+    out.push(pre + ch('e', [`Ses efforts sont encourageants : qu'${IL} persévère.`, `Son état d'esprit est remarquable : qu'${IL} continue ainsi.`, 'Il faut persévérer : ses efforts finiront par payer.']));
+  } else if (sT && sC && /capacités/.test(portrait)) out.push(`Un changement d'attitude et un travail sérieux sont indispensables dès le prochain trimestre${brevet ? ' pour préparer le brevet' : ''}.`);
+  else if (sT && sC) out.push(`${Il} a les capacités pour réussir : ${IL} doit se montrer plus ${g('sérieux', 'sérieuse')} en classe et travailler régulièrement à la maison${brevet ? ' pour préparer le brevet' : ''}.`);
+  else if (sT || sE) out.push(((a.potentiel || moy >= 10) && !/capacités/.test(portrait)) ? `${Il} a les capacités pour réussir : ${IL} doit fournir un vrai travail personnel${brevet ? ' pour préparer le brevet' : ''}.` : `Un réel sursaut est indispensable : ${IL} doit se mettre au travail${brevet ? ' pour préparer le brevet' : ''}.`);
+  else if (sC) out.push(`${Il} doit retrouver le sérieux et la concentration nécessaires pour progresser.`);
+  else if (moy >= 13 && !nT && !weak.length) out.push('Il faut poursuivre ainsi.');
+  else out.push(`Avec un travail plus régulier${(sA || nA) ? ' et davantage de concentration' : ''}, ${IL} peut nettement progresser.`);
+  if (opts.mentionMaj && D) out.push(MENTION[D]);
+  write.lastPicks = picks;
+  return out.join(' ').replace(/\s+/g, ' ').replace(/ ([!?:;])/g, ' $1').trim();
+}
+
 function write(st, a, prop, opts, seed, avoid) {
+  if (opts.style !== 'ancien') return writeA(st, a, prop, opts, seed, avoid);
   const fem = a.genre === 'f';
   const g = (m, f) => fem ? f : m;
   const IL = g('il', 'elle'), Il = g('Il', 'Elle'), LUI = g('lui', 'elle'), LE = g('le', 'la'), DELUI = g('de lui', 'd\'elle');
@@ -964,7 +1126,7 @@ function classSummary(students, analyses, opts) {
   return out.join(' ');
 }
 
-const DEFAULTS = { orientation: false, contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 16, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: 'parfois', court: false, trimestre: 'T1' };
+const DEFAULTS = { orientation: false, contraste: true, conseils: true, mentionMaj: true, maxCar: 450, seuilF: 15, seuilC: 14, seuilE: 12, seuilHeures: 30, seuilAbsNR: 4, seuilRetards: 5, prenom: true, matieres: 'parfois', court: false, trimestre: 'T1' };
 
 return { THEMES, normKeep, analyseText, analyseStudent, propose, write, alternatives, classSummary, DEFAULTS, VOEUX, voieOf, avisPropose };
 })();
@@ -1050,7 +1212,7 @@ function parsePage(pg) {
   const its = pg.items.filter(i => i.y > 30 && i.y < 805);
   const out = { blocks: [], after: [] };
   const hdr = its.find(i => /^Principaux/i.test(i.s));
-  if (!hdr) return out;
+  if (!hdr) { out.after = lineGroups(its).map(l => l.text); return out; }
   const acq = its.find(i => /^Acquisitions/i.test(i.s));
   const moys = its.filter(i => /^Moy\.?$/i.test(i.s.trim()) && Math.abs(i.y - hdr.y) < 6).sort((a, b) => a.x - b.x);
   const progX = hdr.x, apprX = acq ? acq.x : progX + 121, eX = moys[0] ? moys[0].x : 519, cX = moys[1] ? moys[1].x : eX + 31;
@@ -1147,12 +1309,25 @@ let D = null; // { classe, periode, opts, students:[{...st, genre, prenom, text,
 const A = new Map(); // analyses
 let USAGE = new Map(); // formulations déjà employées dans la classe (variété)
 const OPT = () => ({ ...D.opts, _usage: USAGE });
+/* texte modifié à la main : la mention en majuscules suit la distinction choisie */
+const MENTION_TXT = { felicitations: 'FÉLICITATIONS DU CONSEIL DE CLASSE', compliments: 'COMPLIMENTS DU CONSEIL DE CLASSE', encouragements: 'ENCOURAGEMENTS DU CONSEIL DE CLASSE' };
+function syncMention(st) {
+  let t = (st.text || '').replace(/\s*(?:FÉLICITATIONS|COMPLIMENTS|ENCOURAGEMENTS) DU CONSEIL DE CLASSE\.?/g, '').trim();
+  if (D.opts.mentionMaj && st.distinction) t = (t ? t + ' ' : '') + MENTION_TXT[st.distinction];
+  st.text = t; st.edited = st.text !== st.auto;
+}
 function meanOf(st) { const v = st.matieres.map(m => m.moyenneEleve).filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
 
 function computeAll(keepEdited = true) {
   A.clear(); USAGE = new Map();
   D.opts.troisieme = /^\s*3/.test(D.classe || '');
-  D.students.forEach(st => {
+  D.students.forEach(st => computeOne(st, keepEdited));
+  const auto = ENG.classSummary(D.students, D.students.map(s => A.get(s.id)), D.opts);
+  D.classAuto = auto;
+  if (!D.classEdited) D.classText = auto;
+}
+function computeOne(st, keepEdited = true) {
+  {
     if (!isNum(st.moyenne)) st.moyenne = meanOf(st);
     const a = ENG.analyseStudent({ ...st, prev: isNum(st.prevMoy) ? { moyenne: st.prevMoy } : null, genre: st.genreFixe ? st.genre : '' }, D.opts);
     A.set(st.id, a);
@@ -1162,10 +1337,8 @@ function computeAll(keepEdited = true) {
     if (!st.distinctionFixe) st.distinction = p.distinction;
     st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, OPT(), st.seed || 0);
     if (!st.edited || !keepEdited) { st.text = st.auto; st.edited = false; }
-  });
-  const auto = ENG.classSummary(D.students, D.students.map(s => A.get(s.id)), D.opts);
-  D.classAuto = auto;
-  if (!D.classEdited) D.classText = auto;
+    else syncMention(st);
+  }
 }
 
 /* ---------------- Sauvegarde locale (navigateur de cet ordinateur uniquement) ---------------- */
@@ -1207,9 +1380,21 @@ async function importMain(file) {
   try {
     prog.textContent = 'Lecture du fichier…';
     const r = await readFile(file, (p, n) => { prog.textContent = `Lecture des pages : ${p} / ${n}`; });
-    if (r.restore) { D = r.restore.D; computeAll(true); render(); prog.textContent = ''; toast('Travail rouvert'); save(); return; }
-    if (D && D.students.length && !confirm('Remplacer la classe actuelle par ce nouveau fichier ?')) { prog.textContent = ''; return; }
-    const opts = { ...ENG.DEFAULTS, ...(D ? D.opts : {}) };
+    if (r.restore) { D = r.restore.D; D.opts = { ...ENG.DEFAULTS, ...D.opts }; if (!D.opts.distV) { if (D.opts.seuilF === 16) D.opts.seuilF = 15; D.opts.distV = 2; } computeAll(true); render(); prog.textContent = ''; toast('Travail rouvert'); save(); return; }
+    if (D && D.students.length) {
+      const byName = new Map(r.eleves.map(e => [e.name, e]));
+      const found = D.students.filter(st => byName.has(st.name));
+      if (found.length && confirm(`${found.length} élève(s) reconnu(s).\nOK : mettre à jour seulement les absences et les retards (appréciations et distinctions conservées)\nAnnuler : autres choix`)) {
+        const keep = new Map(D.students.map(st => [st.id, { text: st.text, edited: st.edited, distinction: st.distinction, classText: D.classText }]));
+        found.forEach(st => { const e = byName.get(st.name); ['retards', 'absencesRegularisees', 'absencesNonRegularisees', 'heuresManquees'].forEach(k => { st[k] = e[k]; }); });
+        computeAll(true);
+        D.students.forEach(st => { const k = keep.get(st.id); st.text = k.text; st.edited = k.edited; st.distinction = k.distinction; D.classText = k.classText; });
+        render(); save(); prog.textContent = '';
+        toast(`Absences mises à jour pour ${found.length} élève(s)`); return;
+      }
+      if (!confirm('Remplacer la classe actuelle par ce nouveau fichier ?\n(Toutes les appréciations générales seront refaites.)')) { prog.textContent = ''; return; }
+    }
+    const opts = { ...ENG.DEFAULTS, ...(D ? D.opts : {}) }; if (!opts.distV) { if (opts.seuilF === 16) opts.seuilF = 15; opts.distV = 2; }
     const t = trimFromPeriode(r.periode); if (t) opts.trimestre = t;
     opts.orientation = /^\s*3/.test(r.classe || '');
     D = {
@@ -1265,7 +1450,7 @@ function highlight(text, an) {
   let o = '', last = 0;
   hits.forEach(h => {
     if (h.s < last) return;
-    o += esc(text.slice(last, h.s)) + `<mark class="${h.pol}" title="${esc(ENG.THEMES[h.theme].label)}">${esc(text.slice(h.s, h.e))}</mark>`;
+    o += esc(text.slice(last, h.s)) + `<mark class="${h.pol}${h.manual ? ' manual' : ''}" data-s="${h.s}" data-e="${h.e}" data-t="${h.theme}" title="${esc(ENG.THEMES[h.theme].label)}${h.manual ? ' (corrigé à la main)' : ''} — clic droit pour corriger">${esc(text.slice(h.s, h.e))}</mark>`;
     last = h.e;
   });
   return o + esc(text.slice(last));
@@ -1285,7 +1470,7 @@ function studentCard(st) {
   const evo = isNum(st.prevMoy) && isNum(a.moy) ? (a.moy - st.prevMoy) : null;
   const evoTxt = evo === null ? '' : `<span class="evo ${evo >= 0.5 ? 'up' : evo <= -0.5 ? 'down' : ''}">${evo >= 0 ? '+' : ''}${evo.toFixed(1).replace('.', ',')}</span>`;
   const gUnsure = !st.genreFixe && !a.genreSur;
-  const rows = a.subj.map(m => `<tr><td>${esc(m.nom || m.matiere)}</td><td class="num">${isNum(m.moyenneEleve) ? m.moyenneEleve.toFixed(1).replace('.', ',') : '–'}</td><td class="num muted">${isNum(m.moyenneClasse) ? m.moyenneClasse.toFixed(1).replace('.', ',') : '–'}</td><td>${highlight(m.appreciation, m.an)}</td></tr>`).join('');
+  const rows = a.subj.map((m, mi) => `<tr><td>${esc(m.nom || m.matiere)}</td><td class="num">${isNum(m.moyenneEleve) ? m.moyenneEleve.toFixed(1).replace('.', ',') : '–'}</td><td class="num muted">${isNum(m.moyenneClasse) ? m.moyenneClasse.toFixed(1).replace('.', ',') : '–'}</td><td class="apprtxt" data-mi="${mi}">${highlight(m.appreciation, m.an)}</td></tr>`).join('');
   return `<article class="card student" data-id="${st.id}" id="c_${st.id}">
   <header>
     <div class="who"><input class="prenom" value="${esc(st.prenom)}" title="Prénom utilisé dans l'appréciation" aria-label="Prénom"><span class="fullname">${esc(st.name !== st.prenom ? st.name : '')}</span></div>
@@ -1322,7 +1507,7 @@ function render() {
   if (!has) return;
   const o = D.opts;
   $('#titleClasse').textContent = [D.classe, D.periode].filter(Boolean).join(' — ') || 'Classe';
-  $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; $('#optE').value = o.seuilE;
+  $('#optTrim').value = o.trimestre; $('#optF').value = o.seuilF; $('#optC').value = o.seuilC; 
   $('#optH').value = o.seuilHeures; $('#optNR').value = o.seuilAbsNR; $('#optR').value = o.seuilRetards; $('#optMax').value = o.maxCar;
   $('#optConseils').checked = o.conseils; $('#optOrient').checked = o.orientation; $('#optContraste').checked = o.contraste; $('#optPrenom').checked = o.prenom; $('#optMat').value = o.matieres === true ? 'toujours' : (o.matieres || 'parfois'); $('#optCourt').checked = o.court; $('#optMention').checked = o.mentionMaj;
   const cnt = k => D.students.filter(s => s.distinction === k).length;
@@ -1440,7 +1625,7 @@ function bind() {
   $('#classReset').addEventListener('click', () => { D.classEdited = false; D.classText = D.classAuto; $('#classText').value = D.classText; $('#classEdited').textContent = ''; save(); });
   $('#classCopy').addEventListener('click', () => copy(D.classText));
   $('#search').addEventListener('input', render);
-  const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optE: ['seuilE', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number], optMat: ['matieres', v => v] };
+  const optMap = { optTrim: ['trimestre', v => v], optF: ['seuilF', Number], optC: ['seuilC', Number], optH: ['seuilHeures', Number], optNR: ['seuilAbsNR', Number], optR: ['seuilRetards', Number], optMax: ['maxCar', Number], optMat: ['matieres', v => v] };
   Object.entries(optMap).forEach(([id, [k, cv]]) => $('#' + id).addEventListener('change', e => { D.opts[k] = cv(e.target.value); regenAll(); }));
   [['optPrenom', 'prenom'], ['optCourt', 'court'], ['optMention', 'mentionMaj'], ['optConseils', 'conseils'], ['optOrient', 'orientation'], ['optContraste', 'contraste']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { D.opts[k] = e.target.checked; regenAll(); }));
   $('#regenAll').addEventListener('click', () => {
@@ -1456,12 +1641,224 @@ function bind() {
   $('#exportWork').addEventListener('click', exportWork);
   $('#clearAll').addEventListener('click', clearAll);
   $('#printBtn').addEventListener('click', () => window.print());
+  $('#remPdf').addEventListener('click', exportRemarques);
+  $('#bilanDist').addEventListener('click', bilanDistinctions);
+  $('#apprPdf').addEventListener('click', exportAppreciations);
+  $('#importCorr').addEventListener('click', () => $('#fileCorr').click());
+  $('#fileCorr').addEventListener('change', e => { if (e.target.files[0]) importCorrections(e.target.files[0]); e.target.value = ''; });
+}
+/* ---------------- Correction du surlignage à la main ---------------- */
+let MM = null; // { st, mi, s, e, theme, word }
+function selOffset(td, node, off) { const r = document.createRange(); r.setStart(td, 0); r.setEnd(node, off); return r.toString().length; }
+function openMarkMenu(x, y, info) {
+  MM = info; MM.y0 = window.scrollY;
+  const box = $('#markMenu');
+  const corr = (info.st.matieres[info.mi].corr || []).find(c => c.s === info.s && c.e === info.e);
+  box.innerHTML = `<div class="mmw">« ${esc(info.word)} »</div>
+    <label>Thème <select id="mmTheme">${Object.entries(ENG.THEMES).map(([k, t]) => `<option value="${k}" ${k === info.theme ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
+    <div class="mmb"><button class="pos" data-mm="pos">Positif</button><button class="need" data-mm="need">À améliorer</button><button class="neg" data-mm="neg">Négatif</button><button data-mm="none">Sans couleur</button></div>
+    ${corr ? '<button class="mmlink" data-mm="undo">Revenir à l\'analyse automatique</button>' : ''}`;
+  box.classList.remove('hidden');
+  const w = box.offsetWidth, h = box.offsetHeight;
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  box.style.left = Math.max(8, Math.min(x, vw - w - 8)) + 'px';
+  box.style.top = (y + h + 16 > vh ? Math.max(8, y - h - 8) : y + 8) + 'px';
+}
+function closeMarkMenu() { $('#markMenu').classList.add('hidden'); MM = null; }
+function applyMark(pol) {
+  const { st, mi, s, e } = MM;
+  const m = st.matieres[mi];
+  // on enlève les corrections qui chevauchent cette zone
+  m.corr = (m.corr || []).filter(c => !(c.s < e && c.e > s));
+  if (pol !== 'undo') m.corr.push({ s, e, theme: $('#mmTheme').value, pol });
+  if (!m.corr.length) delete m.corr;
+  closeMarkMenu();
+  const det = $('#c_' + st.id + ' details'); const wasOpen = det && det.open;
+  computeOne(st, true);
+  D.classAuto = ENG.classSummary(D.students, D.students.map(x => A.get(x.id)), D.opts);
+  if (!D.classEdited) { D.classText = D.classAuto; $('#classText').value = D.classText; }
+  refreshCardNow(st.id);
+  const nd = $('#c_' + st.id + ' details'); if (nd && wasOpen) nd.open = true;
+  renderSummaryOnly(); save();
+  toast(pol === 'undo' ? 'Analyse automatique rétablie' : 'Correction prise en compte');
+}
+function wordAround(text, s, e) {
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e - 1])) e--;
+  while (s > 0 && /[\p{L}\p{N}'’-]/u.test(text[s - 1])) s--;
+  while (e < text.length && /[\p{L}\p{N}'’-]/u.test(text[e])) e++;
+  return [s, e];
+}
+function bindMarks() {
+  // clic droit sur une appréciation de professeur : mot surligné, sélection ou mot sous la souris
+  $('#list').addEventListener('contextmenu', e => {
+    const td = e.target.closest('.apprtxt'); if (!td) return;
+    const st = D.students.find(x => x.id === td.closest('.student').dataset.id);
+    const mi = +td.dataset.mi; const text = st.matieres[mi].appreciation || '';
+    if (!text) return;
+    e.preventDefault();
+    let s = -1, en = -1, theme = '';
+    const sel = window.getSelection();
+    if (sel.rangeCount && !sel.isCollapsed && td.contains(sel.getRangeAt(0).startContainer) && td.contains(sel.getRangeAt(0).endContainer)) {
+      const r = sel.getRangeAt(0);
+      [s, en] = wordAround(text, selOffset(td, r.startContainer, r.startOffset), selOffset(td, r.endContainer, r.endOffset));
+    }
+    if (en <= s) {
+      const mk = e.target.closest('mark');
+      if (mk) { s = +mk.dataset.s; en = +mk.dataset.e; theme = mk.dataset.t; }
+      else {
+        let node = null, off = 0;
+        if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) { node = r.startContainer; off = r.startOffset; } }
+        else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(e.clientX, e.clientY); if (p) { node = p.offsetNode; off = p.offset; } }
+        if (!node || !td.contains(node)) return;
+        const o = selOffset(td, node, off);
+        [s, en] = wordAround(text, o, o);
+      }
+    }
+    if (en <= s) return;
+    if (!theme) { const a = A.get(st.id); const hit = a && a.subj[mi] && a.subj[mi].an.hits.find(h => h.s < en && h.e > s); theme = hit ? hit.theme : 'travail'; }
+    openMarkMenu(e.clientX, e.clientY, { st, mi, s, e: en, theme, word: text.slice(s, en) });
+  });
+  $('#markMenu').addEventListener('click', e => { const b = e.target.closest('button[data-mm]'); if (b && MM) applyMark(b.dataset.mm); });
+  document.addEventListener('mousedown', e => { if (MM && !e.target.closest('#markMenu')) closeMarkMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && MM) closeMarkMenu(); });
+  window.addEventListener('scroll', () => { if (MM && Math.abs(window.scrollY - MM.y0) > 60) closeMarkMenu(); }, { passive: true });
+}
+/* PDF des remarques des professeurs : prénom seulement (pas de nom de famille) */
+function exportRemarques() {
+  const f = v => isNum(v) ? v.toFixed(1).replace('.', ',') : '–';
+  let h = `<h1>Appréciations des professeurs${D.periode ? ' — ' + esc(D.periode) : ''}</h1><p class="sub">Classe ${esc(D.classe || '')} · ${D.students.length} élèves · prénoms seuls</p>`;
+  h += `<p class="sub">Surlignage de l'outil : <mark class="pos">positif</mark> <mark class="need">à améliorer</mark> <mark class="neg">négatif</mark> (encadré = corrigé à la main)</p>`;
+  D.students.forEach((st, si) => {
+    const a = A.get(st.id);
+    const rows = (st.matieres || []).map((m, mi) => { const sm = a && a.subj[mi]; return `<tr><td class="m">${esc(m.nom || m.matiere || '')}</td><td class="n">${f(m.moyenneEleve)}</td><td class="n">${f(m.moyenneClasse)}</td><td>${sm && sm.appreciation ? highlight(sm.appreciation, sm.an) : '<i>(pas d\'appréciation)</i>'}</td></tr>`; }).join('');
+    const abs = [isNum(st.heuresManquees) ? st.heuresManquees + ' h manquées' : '', isNum(st.absencesNonRegularisees) && st.absencesNonRegularisees ? st.absencesNonRegularisees + ' demi-journée(s) non régularisée(s)' : '', isNum(st.retards) && st.retards ? st.retards + ' retard(s)' : ''].filter(Boolean).join(' · ');
+    h += `<div class="el"><h2>${si + 1}. ${esc(st.prenom || '')} <span>· moyenne ${f(a && a.moy)}${isNum(st.prevMoy) ? ' (trimestre précédent : ' + f(st.prevMoy) + ')' : ''} · ${st.genre === 'f' ? 'fille' : 'garçon'}</span></h2>
+      <table><tr><td class="m">Matière</td><td class="n">Élève</td><td class="n">Classe</td><td><b>Appréciation</b></td></tr>${rows}</table>${abs ? `<div class="abs">${abs}</div>` : ''}</div>`;
+  });
+  $('#printRem').innerHTML = h;
+  const old = document.title; document.title = ('remarques_professeurs_' + (D.classe || 'classe') + '_' + (D.opts.trimestre || '')).replace(/[^\p{L}\p{N}_-]+/gu, '_');
+  document.body.classList.add('print-rem');
+  const done = () => { document.body.classList.remove('print-rem'); $('#printRem').innerHTML = ''; document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+/* Réinjection d'un fichier de corrections (.json)
+   { "eleves": [ { "n": 1, "prenom": "Yoen", "distinction": "felicitations|compliments|encouragements|",
+       "appreciation": "texte de l'appréciation générale",
+       "surlignage": [ { "matiere": "Histoire", "texte": "de plus en plus rigoureux", "couleur": "pos|need|neg|none", "theme": "methode" } ] } ],
+     "bilanClasse": "texte" } */
+function importCorrections(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    let J; try { J = JSON.parse(rd.result); } catch (e) { alert('Fichier de corrections illisible.'); return; }
+    const nn = x => ENG.normKeep(String(x || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+    const COUL = { pos: 'pos', positif: 'pos', need: 'need', 'a ameliorer': 'need', ameliorer: 'need', neg: 'neg', negatif: 'neg', none: 'none', aucun: 'none', sans: 'none' };
+    const DISTS = { felicitations: 'felicitations', compliments: 'compliments', encouragements: 'encouragements', '': '', aucune: '' };
+    let nS = 0, nM = 0; const pb = [];
+    (J.eleves || []).forEach(e => {
+      let st = isNum(e.n) ? D.students[e.n - 1] : null;
+      if (st && e.prenom && nn(st.prenom) !== nn(e.prenom)) st = null;
+      if (!st && e.prenom) { const c = D.students.filter(x => nn(x.prenom) === nn(e.prenom)); if (c.length === 1) st = c[0]; }
+      if (!st) { pb.push(`Élève introuvable : ${e.n ? e.n + '. ' : ''}${e.prenom || ''}`); return; }
+      nS++;
+      (e.surlignage || []).forEach(c => {
+        const pol = COUL[nn(c.couleur)]; const theme = ENG.THEMES[c.theme] ? c.theme : null;
+        const mi = st.matieres.findIndex(m => nn(m.nom || m.matiere) === nn(c.matiere)) >= 0 ? st.matieres.findIndex(m => nn(m.nom || m.matiere) === nn(c.matiere))
+          : st.matieres.findIndex(m => nn(m.nom || m.matiere).startsWith(nn(c.matiere)) || nn(c.matiere).startsWith(nn(m.nom || m.matiere)));
+        if (!pol || (pol !== 'none' && !theme) || mi < 0) { pb.push(`${st.prenom} : correction ignorée (${c.matiere || '?'} « ${c.texte || ''} »)`); return; }
+        const m = st.matieres[mi]; const txt = ENG.normKeep(m.appreciation || ''); const q = ENG.normKeep(String(c.texte || '').trim());
+        const s = q ? txt.indexOf(q) : -1;
+        if (s < 0) { pb.push(`${st.prenom} : « ${c.texte} » introuvable en ${m.nom || m.matiere}`); return; }
+        const en = s + q.length;
+        m.corr = (m.corr || []).filter(x => !(x.s < en && x.e > s));
+        m.corr.push({ s, e: en, theme: theme || 'travail', pol });
+        nM++;
+      });
+      if (e.distinction !== undefined && nn(e.distinction) in DISTS) { st.distinction = DISTS[nn(e.distinction)]; st.distinctionFixe = true; }
+      if (typeof e.appreciation === 'string' && e.appreciation.trim()) { st.text = e.appreciation.trim(); st.edited = true; }
+    });
+    computeAll(true);
+    if (typeof J.bilanClasse === 'string' && J.bilanClasse.trim()) { D.classText = J.bilanClasse.trim(); D.classEdited = true; }
+    render(); save();
+    toast(`${nS} élève(s) mis à jour · ${nM} correction(s) de surlignage`);
+    if (pb.length) alert('Points non appliqués :\n\n' + pb.join('\n'));
+  };
+  rd.readAsText(file, 'utf-8');
+}
+function bilanDistinctions() {
+  const f = v => isNum(v) ? String(Math.round(v * 10) / 10).replace('.', ',') : '–';
+  const nm = x => { const l = String(x).toLowerCase().replace(/\s*lv\s*\d\b/g, '').trim(); return /^(svt|eps|emc)$/.test(l) ? l.toUpperCase() : l; };
+  const groups = [['felicitations', 'FÉLICITATIONS'], ['compliments', 'COMPLIMENTS'], ['encouragements', 'ENCOURAGEMENTS']];
+  const count = {}; D.students.forEach(s => { count[s.prenom] = (count[s.prenom] || 0) + 1; });
+  const who = s => count[s.prenom] > 1 ? `${s.prenom} ${String(s.name).replace(s.prenom, '').trim().charAt(0)}.` : s.prenom;
+  const usedEnc = new Set();
+  const line = (st, a) => {
+    const S = a.S, T = a.T, d = st.distinction;
+    const notes = (a.subj || []).filter(m => isNum(m.moyenneEleve) && !/^(pix|emc)$/i.test(m.nom || ''));
+    const low = notes.slice().sort((x, y) => x.moyenneEleve - y.moyenneEleve);
+    const sous10 = low.filter(m => m.moyenneEleve < 10);
+    const LBL = { participation: 'la participation orale', travail: 'l\'approfondissement du travail', attention: 'la concentration', comportement: 'quelques bavardages', methode: 'la rigueur' };
+    const th = Object.keys(LBL).filter(k => S[k].isNeg || S[k].isNeed);
+    const lab = k => { const sub = [...new Set(S[k].subjectsBad || [])].map(nm); return LBL[k] + (sub.length && sub.length <= 2 ? ' en ' + sub.join(' et ') : ''); };
+    const labs = th.map(lab);
+    const joinF = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' et ' + arr[arr.length - 1];
+    const effortsN = new Set(T.effort.pos.concat(T.travail.pos)).size;
+    let par = `${f(a.moy)} de moyenne`, com = '';
+    if (d === 'felicitations') {
+      if (low[0]) par += ` ; plus basse moyenne à ${f(low[0].moyenneEleve)}`;
+      com = labs.length ? ` - ${labs.length === 1 ? 'un micro bémol sur ' : 'micro bémols sur '}${joinF(labs)}, reste du bulletin parfait` : '';
+    } else if (d === 'compliments') {
+      if (sous10.length) par += `, ${sous10.length === 1 ? '1 moyenne' : sous10.length + ' moyennes'} à ${sous10.map(m => f(m.moyenneEleve)).join(' et ')}`;
+      com = labs.length ? `, ${labs.length === 1 ? 'un bémol sur ' : 'des bémols sur '}${joinF(labs)} mais l'ensemble reste très satisfaisant` : (a.moy < D.opts.seuilF ? ', bulletin de qualité et homogène' : '');
+    } else {
+      if (sous10.length >= 2) par += `, ${sous10.length} moyennes en dessous de 10`;
+      const V = sous10.length >= 3 ? ['ne baisse pas les bras malgré de réelles difficultés', 'des efforts réels malgré de grosses difficultés', 'une très bonne attitude face à ses difficultés']
+        : labs.length ? ['des bémols mais aussi des efforts soulignés dans de nombreuses matières', 'quelques réserves, mais un investissement reconnu par la plupart des collègues', 'des points à travailler, mais une vraie volonté de bien faire']
+        : ['de gros efforts dans beaucoup de disciplines', 'sérieux et efforts constants soulignés par l\'équipe', 'un investissement régulier salué dans de nombreuses matières'];
+      const pickV = V.find(v => !usedEnc.has(v)) || V[0]; usedEnc.add(pickV);
+      com = `, ${pickV}`;
+    }
+    return `*${who(st)} (${par})${com}`;
+  };
+  let o = '';
+  groups.forEach(([k, lab]) => {
+    const L = D.students.filter(s => (s.distinction || '') === k).sort((x, y) => ((A.get(y.id) || {}).moy ?? -1) - ((A.get(x.id) || {}).moy ?? -1));
+    if (!L.length) return;
+    o += `- ${lab} :\n` + L.map(s => line(s, A.get(s.id))).join('\n') + '\n\n\n';
+  });
+  o = o.trim() + '\n';
+  copy(o);
+  const fn = ('distinctions_' + (D.classe || 'classe') + '_' + (D.opts.trimestre || '')).replace(/[^\p{L}\p{N}_-]+/gu, '_');
+  download(fn + '.txt', o, 'text/plain;charset=utf-8');
+  $('#printRem').innerHTML = `<h1>Distinctions — ${esc(D.classe || '')}</h1><p class="sub">${esc(D.periode || '')}</p><div style="font-size:9.5pt;line-height:1.35;white-space:pre-wrap">${esc(o)}</div>`;
+  const old = document.title; document.title = fn;
+  document.body.classList.add('print-rem');
+  const done = () => { document.body.classList.remove('print-rem'); $('#printRem').innerHTML = ''; document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 300);
+}
+function exportAppreciations() {
+  const f = v => isNum(v) ? v.toFixed(2).replace('.', ',') : '–';
+  const lab = { felicitations: 'Félicitations', compliments: 'Compliments', encouragements: 'Encouragements' };
+  let h = `<h1>Appréciations générales — ${esc(D.classe || '')}</h1><p class="sub">${esc(D.periode || '')}</p>`;
+  if (D.classText) h += `<div class="el"><h2>Bilan de la classe</h2><div>${esc(D.classText)}</div></div>`;
+  D.students.forEach(st => {
+    const a = A.get(st.id) || {};
+    h += `<div class="el"><h2>${esc(st.name)} <span>· ${f(a.moy)}${st.distinction ? ' · ' + lab[st.distinction] : ''}</span></h2><div style="font-size:10pt">${esc(st.text || '')}</div></div>`;
+  });
+  $('#printRem').innerHTML = h;
+  const old = document.title; document.title = ('appreciations_' + (D.classe || 'classe') + '_' + (D.opts.trimestre || '')).replace(/[^\p{L}\p{N}_-]+/gu, '_');
+  document.body.classList.add('print-rem');
+  const done = () => { document.body.classList.remove('print-rem'); $('#printRem').innerHTML = ''; document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 300);
 }
 function regenAll() { computeAll(true); render(); save(); }
 function regenOne(st, refresh) {
   const a = A.get(st.id);
   st.auto = ENG.write(st, { ...a, genre: st.genre }, { distinction: st.distinction }, OPT(), st.seed || 0);
-  if (!st.edited) st.text = st.auto;
+  if (!st.edited) st.text = st.auto; else syncMention(st);
   if (refresh) refreshCard(st.id);
   else { const ta = $('#c_' + st.id + ' textarea'); if (ta && !st.edited) { ta.value = st.text; autoGrow(ta); } }
   renderSummaryOnly(); save();
@@ -1479,10 +1876,10 @@ function renderSummaryOnly() {
 
 /* ---------------- Démarrage ---------------- */
 document.addEventListener('DOMContentLoaded', () => {
-  bind();
+  bind(); bindMarks();
   try {
     const raw = localStorage.getItem(STORE);
-    if (raw) { const o = JSON.parse(raw); if (o && o.D && o.D.students) { D = o.D; D.opts = { ...ENG.DEFAULTS, ...D.opts }; computeAll(true); $('#saveState').textContent = 'Brouillon repris (enregistré le ' + new Date(o.savedAt).toLocaleString('fr-FR') + ')'; } }
+    if (raw) { const o = JSON.parse(raw); if (o && o.D && o.D.students) { D = o.D; D.opts = { ...ENG.DEFAULTS, ...D.opts }; if (!D.opts.distV) { if (D.opts.seuilF === 16) D.opts.seuilF = 15; D.opts.distV = 2; } computeAll(true); $('#saveState').textContent = 'Brouillon repris (enregistré le ' + new Date(o.savedAt).toLocaleString('fr-FR') + ')'; } }
   } catch (e) {}
   render();
 });
